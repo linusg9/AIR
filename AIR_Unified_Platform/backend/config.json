@@ -1,0 +1,5 @@
+{
+    "github_token": "",
+    "ollama_host": "http://localhost:11434",
+    "ollama_model": "llama3.1"
+}

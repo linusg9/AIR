@@ -1,0 +1,64 @@
+{
+    "tools": [
+        {
+            "command": "subfinder -d {target} -silent -o {output_dir}/subfinder.txt",
+            "enabled": true,
+            "name": "Subfinder"
+        },
+        {
+            "command": "assetfinder --subs-only {target} > {output_dir}/assetfinder.txt",
+            "enabled": true,
+            "name": "Assetfinder"
+        },
+        {
+            "command": "curl -s \"https://crt.sh/?q=%25.{target}&output=json\" | jq -r '.[].name_value' 2>/dev/null | sed 's/\\*\\.//g' | sort -u > {output_dir}/crtsh.txt",
+            "enabled": true,
+            "name": "CRT.sh"
+        },
+        {
+            "command": "sublist3r -d {target} -o {output_dir}/sublist3r.txt",
+            "enabled": false,
+            "name": "Sublist3r"
+        },
+        {
+            "command": "findomain -t {target} -u {output_dir}/findomain.txt",
+            "enabled": false,
+            "name": "Findomain"
+        },
+        {
+            "command": "github-subdomains -d {target} -t {github_token} -o {output_dir}/github-subdomains.txt",
+            "enabled": false,
+            "name": "GitHub-Subdomains"
+        },
+        {
+            "command": "gau {target} > {output_dir}/gau_urls.txt",
+            "enabled": false,
+            "name": "GAU"
+        },
+        {
+            "command": "echo {target} | waybackurls > {output_dir}/wayback.txt",
+            "enabled": false,
+            "name": "Waybackurl"
+        },
+        {
+            "command": "cat {output_dir}/subfinder.txt {output_dir}/assetfinder.txt {output_dir}/crtsh.txt {output_dir}/sublist3r.txt {output_dir}/findomain.txt {output_dir}/github-subdomains.txt 2>/dev/null | grep -v '^$' | sort -u > {output_dir}/allsubdomains.txt; ([ -s {output_dir}/allsubdomains.txt ] && cat {output_dir}/allsubdomains.txt || echo {target}) | sort -u | httprobe -c 50 -t 3000 > {output_dir}/live.txt",
+            "enabled": true,
+            "name": "Httprobe"
+        },
+        {
+            "command": "f={output_dir}/allsubdomains.txt; [ -s \"$f\" ] || echo {target} > \"$f\"; subzy run --targets \"$f\" --hide_fails > {output_dir}/subzy_takeover.txt",
+            "enabled": true,
+            "name": "Subzy"
+        },
+        {
+            "command": "f={output_dir}/live.txt; [ -s \"$f\" ] || echo {target} > \"$f\"; dirsearch -l \"$f\" -e conf,config,bak,backup,swp,old,db,sql,env,git,zip,tar.gz -o {output_dir}/dirsearch.txt",
+            "enabled": false,
+            "name": "Dirsearch"
+        },
+        {
+            "command": "f={output_dir}/live.txt; [ -s \"$f\" ] || echo {target} > \"$f\"; nuclei -l \"$f\" -silent -jsonl -o {output_dir}/nuclei_results.json",
+            "enabled": true,
+            "name": "Nuclei"
+        }
+    ]
+}
