@@ -1,0 +1,10 @@
+# Optional dependencies for semantic search in the knowledge base
+# (backend/knowledge_base.py). Without these, the app automatically
+# uses a pure-stdlib keyword-overlap search over the same reference
+# documents — fully functional, just less fuzzy about phrasing.
+#
+# Install only if you have RAM to spare (adds an ~80MB embedding
+# model on first use):
+#   pip install -r requirements-rag.txt --break-system-packages
+
+chromadb>=0.5

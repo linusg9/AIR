@@ -1,0 +1,2450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIR // Unified Cybersecurity Workbench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+<style>
+:root{
+  /* Surfaces — deep layered slate */
+  --void:#070B12;
+  --panel:#0D131E;
+  --panel-raised:#131C2A;
+  --panel-glass:rgba(17,25,38,0.66);
+  --line:#243247;
+  --line-soft:#18212F;
+  /* Text */
+  --text:#EAF1F8;
+  --text-dim:#8498B0;
+  --text-faint:#4A5A73;
+  /* Accent — luminous teal → cyan → indigo */
+  --signal:#2DE2C4;
+  --signal-bright:#5FF4DC;
+  --signal-dim:#1C8475;
+  --accent-2:#7C8BFF;
+  --amber:#FFB454;
+  --alert:#FF5C72;
+  --critical:#FF3B6B;
+  /* Gradients */
+  --grad-accent:linear-gradient(135deg,#2DE2C4 0%,#36C7E6 52%,#7C8BFF 100%);
+  --grad-accent-soft:linear-gradient(135deg,rgba(45,226,196,.16),rgba(124,139,255,.12));
+  /* Elevation + focus */
+  --shadow-sm:0 2px 10px -3px rgba(0,0,0,.45);
+  --shadow:0 16px 40px -18px rgba(0,0,0,.66);
+  --shadow-lg:0 30px 70px -24px rgba(0,0,0,.72);
+  --ring:0 0 0 3px rgba(45,226,196,.22);
+  /* Geometry */
+  --radius:12px;
+  --radius-sm:8px;
+  --radius-lg:16px;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+html,body{height:100%;}
+body{
+  margin:0;
+  background:
+    radial-gradient(900px 500px at 12% -5%, rgba(45,226,196,0.08), transparent 55%),
+    radial-gradient(800px 500px at 100% 0%, rgba(124,139,255,0.07), transparent 50%),
+    radial-gradient(700px 500px at 85% 110%, rgba(255,180,84,0.035), transparent 55%),
+    var(--void);
+  background-attachment:fixed;
+  color:var(--text);
+  font-family:'Inter',sans-serif;
+  -webkit-font-smoothing:antialiased;
+  font-size:14px;
+}
+.mono{font-family:'JetBrains Mono',monospace;}
+.display{font-family:'Space Grotesk',sans-serif;}
+@media (prefers-reduced-motion: reduce){ *{animation-duration:0.001ms !important; transition-duration:0.001ms !important;} body::before{display:none;} }
+
+/* ===== Ambient animated aurora ===== */
+body::before{
+  content:''; position:fixed; inset:-25%; z-index:0; pointer-events:none;
+  background:
+    radial-gradient(38% 38% at 22% 28%, rgba(45,226,196,0.14), transparent 62%),
+    radial-gradient(34% 34% at 80% 18%, rgba(124,139,255,0.14), transparent 62%),
+    radial-gradient(42% 42% at 68% 82%, rgba(255,180,84,0.07), transparent 62%),
+    radial-gradient(30% 30% at 12% 85%, rgba(54,199,230,0.10), transparent 62%);
+  filter:blur(34px) saturate(1.1);
+  animation:aurora 26s ease-in-out infinite alternate;
+  will-change:transform;
+}
+@keyframes aurora{
+  0%{transform:translate3d(0,0,0) rotate(0deg) scale(1);}
+  50%{transform:translate3d(2.5%,-2%,0) rotate(7deg) scale(1.09);}
+  100%{transform:translate3d(-2.5%,2.5%,0) rotate(-6deg) scale(1.05);}
+}
+/* ===== Motion utilities ===== */
+@keyframes gradientShift{to{background-position:200% center;}}
+@keyframes shimmer{to{transform:translateX(130%);}}
+@keyframes floaty{0%,100%{transform:translateY(0);}50%{transform:translateY(-3px);}}
+@keyframes glowPulse{0%,100%{opacity:.5;}50%{opacity:1;}}
+/* Staggered panel entrance within a view */
+.view.active > .panel{animation:panelIn .5s var(--ease) both;}
+.view.active > .panel:nth-child(1){animation-delay:.00s;}
+.view.active > .panel:nth-child(2){animation-delay:.05s;}
+.view.active > .panel:nth-child(3){animation-delay:.10s;}
+.view.active > .panel:nth-child(4){animation-delay:.15s;}
+.view.active > .panel:nth-child(5){animation-delay:.20s;}
+.view.active > .panel:nth-child(n+6){animation-delay:.24s;}
+/* Nav entrance stagger */
+.nav-btn{animation:navIn .45s var(--ease) both;}
+@keyframes navIn{from{opacity:0;transform:translateX(-10px);}to{opacity:1;transform:translateX(0);}}
+.nav-btn:nth-child(1){animation-delay:.04s;}.nav-btn:nth-child(2){animation-delay:.08s;}
+.nav-btn:nth-child(3){animation-delay:.12s;}.nav-btn:nth-child(4){animation-delay:.16s;}
+.nav-btn:nth-child(5){animation-delay:.20s;}.nav-btn:nth-child(6){animation-delay:.24s;}
+.nav-btn:nth-child(7){animation-delay:.28s;}.nav-btn:nth-child(8){animation-delay:.32s;}
+
+.grid-veil{
+  position:fixed; inset:0; pointer-events:none; z-index:0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+  background-size:36px 36px;
+  mask-image:radial-gradient(ellipse at 50% 0%, black 0%, transparent 75%);
+}
+
+::-webkit-scrollbar{width:9px;height:9px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:6px;border:2px solid transparent;background-clip:padding-box;}
+::-webkit-scrollbar-thumb:hover{background:var(--signal-dim);background-clip:padding-box;}
+*{scrollbar-width:thin;scrollbar-color:var(--line) transparent;}
+::selection{background:rgba(45,226,196,.28);color:var(--text);}
+
+.shell{position:relative;z-index:1;display:flex;min-height:100vh;}
+.sidebar{
+  width:224px; flex-shrink:0;
+  background:var(--panel);
+  border-right:1px solid var(--line-soft);
+  display:flex; flex-direction:column;
+  padding:22px 0;
+  position:sticky; top:0; height:100vh;
+}
+.brand{padding:0 22px 22px 22px; border-bottom:1px solid var(--line-soft); margin-bottom:18px;}
+.brand-mark{display:flex;align-items:center;gap:10px;}
+.brand-mark .reticle{
+  width:36px;height:36px;border:1.5px solid var(--signal);border-radius:10px;
+  display:flex;align-items:center;justify-content:center;color:var(--signal);
+  position:relative; flex-shrink:0; transition:transform .4s var(--ease);
+  background:var(--grad-accent-soft);box-shadow:0 0 18px -4px rgba(45,226,196,.45);
+}
+.brand-mark:hover .reticle{transform:rotate(90deg) scale(1.05);}
+.brand-title{background:var(--grad-accent);background-size:220% auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:gradientShift 7s linear infinite;}
+.brand-mark .reticle::before,.brand-mark .reticle::after{content:'';position:absolute;background:var(--signal);}
+.brand-mark .reticle::before{width:5px;height:1px;top:-1px;left:-1px;}
+.brand-mark .reticle::after{width:1px;height:5px;top:-1px;left:-1px;}
+.brand-title{font-size:15px;font-weight:700;letter-spacing:0.04em;}
+.brand-sub{font-size:10px;color:var(--text-dim);letter-spacing:0.14em;text-transform:uppercase;margin-top:3px;}
+
+.nav{display:flex;flex-direction:column;gap:2px;padding:0 12px;flex:1;overflow-y:auto;}
+.nav-btn{
+  display:flex;align-items:center;gap:11px;
+  padding:10px 12px;border-radius:8px;
+  color:var(--text-dim); font-weight:600; font-size:12.5px; letter-spacing:0.03em;
+  cursor:pointer; border:1px solid transparent; background:none; text-align:left;
+  transition:all .18s var(--ease); position:relative;
+}
+.nav-btn i{width:16px;text-align:center;font-size:13px;transition:transform .18s var(--ease);}
+.nav-btn:hover{color:var(--text); background:var(--panel-raised); transform:translateX(2px);}
+.nav-btn:hover i{transform:scale(1.1);}
+.nav-btn.active{color:var(--signal); background:var(--grad-accent-soft); border-color:rgba(45,226,196,0.28);box-shadow:inset 0 0 0 1px rgba(45,226,196,.05),0 6px 18px -12px rgba(45,226,196,.5);}
+.nav-btn.active::before{content:'';position:absolute;left:-12px;top:50%;transform:translateY(-50%);width:3px;height:20px;border-radius:0 3px 3px 0;background:var(--grad-accent);box-shadow:0 0 10px rgba(45,226,196,.7);}
+.nav-btn.active i{filter:drop-shadow(0 0 5px rgba(45,226,196,.5));}
+.nav-badge{margin-left:auto;font-size:9.5px;background:rgba(255,92,114,0.15);color:var(--alert);border:1px solid rgba(255,92,114,0.35);padding:1px 6px;border-radius:20px;font-weight:700;}
+
+.sidebar-foot{margin-top:auto;padding:16px 22px 0 22px;border-top:1px solid var(--line-soft);}
+.status-pill{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text-dim);}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--text-faint);transition:background .3s;}
+.dot.live{background:var(--amber);box-shadow:0 0 8px var(--amber);animation:pulse 1.4s infinite;}
+.dot.ok{background:var(--signal);}
+.dot.ai-ok{background:var(--signal);box-shadow:0 0 6px var(--signal-dim);}
+.dot.ai-down{background:var(--alert);}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+
+.main{flex:1; padding:26px 32px 60px 32px; min-width:0;}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px;flex-wrap:wrap;}
+.topbar h1{font-family:'Space Grotesk',sans-serif;font-size:21px;font-weight:700;letter-spacing:-.01em;margin:0;display:flex;align-items:center;gap:11px;}
+.topbar h1 i{color:var(--signal);filter:drop-shadow(0 0 8px rgba(45,226,196,.4));}
+.topbar p{margin:4px 0 0 0;color:var(--text-dim);font-size:12px;}
+
+.target-form{display:flex;gap:0;box-shadow:0 8px 24px -12px rgba(0,0,0,0.6);}
+.target-form input{
+  background:var(--panel-raised); border:1px solid var(--line); border-right:none;
+  color:var(--text); padding:11px 16px; border-radius:8px 0 0 8px;
+  font-family:'JetBrains Mono',monospace; font-size:13px; width:240px;
+  outline:none; transition:border-color .2s;
+}
+.target-form input:focus{border-color:var(--signal);box-shadow:var(--ring);}
+.target-form input::placeholder{color:var(--text-faint);}
+.btn-execute{
+  position:relative; overflow:hidden;
+  background:var(--grad-accent); background-size:180% auto; color:#04211C; border:none;
+  font-weight:800; font-size:12px; letter-spacing:0.05em; padding:0 22px;
+  border-radius:0 8px 8px 0; cursor:pointer; display:flex; align-items:center; gap:8px;
+  box-shadow:0 8px 22px -8px rgba(45,226,196,.6);
+  transition:filter .15s, transform .15s, box-shadow .15s, background-position .6s;
+}
+.btn-execute:hover{background-position:right center;}
+.btn-execute::after{content:'';position:absolute;top:0;left:0;width:100%;height:100%;
+  background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.45) 50%,transparent 65%);
+  transform:translateX(-130%);pointer-events:none;}
+.btn-execute:hover::after{animation:shimmer .85s ease;}
+.btn-execute:hover{filter:brightness(1.08); transform:translateY(-1px); box-shadow:0 12px 28px -8px rgba(45,226,196,.7);}
+.btn-execute:active{transform:translateY(0);}
+.btn-execute:focus-visible{outline:none;box-shadow:var(--ring),0 8px 22px -8px rgba(45,226,196,.6);}
+.btn-execute:disabled{opacity:.45;cursor:not-allowed;transform:none;filter:grayscale(.3);}
+
+.panel{
+  position:relative; background:var(--panel-glass); border:1px solid var(--line-soft);
+  border-radius:var(--radius); padding:22px 24px;
+  box-shadow:var(--shadow);
+  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  animation:panelIn .4s var(--ease) both;
+}
+@keyframes panelIn{from{opacity:0;transform:translateY(8px) scale(.996);}to{opacity:1;transform:translateY(0) scale(1);}}
+/* Thin gradient accent along the panel's top edge — clean, modern */
+.panel::before{content:''; position:absolute; top:0; left:18px; right:18px; height:1px;
+  background:linear-gradient(90deg,transparent,rgba(45,226,196,.5),rgba(124,139,255,.35),transparent);
+  opacity:.7; pointer-events:none;}
+.panel:hover{border-color:color-mix(in srgb,var(--signal) 22%,var(--line-soft));}
+
+.panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px;}
+.panel-title{font-size:11.5px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-dim);display:flex;align-items:center;gap:8px;}
+.panel-title i{color:var(--signal);}
+
+.grid{display:grid;gap:16px;}
+.stats-row{grid-template-columns:repeat(5,1fr);margin-bottom:18px;}
+@media(max-width:1100px){.stats-row{grid-template-columns:repeat(3,1fr);}}
+@media(max-width:640px){.stats-row{grid-template-columns:repeat(2,1fr);}}
+.stat{position:relative;overflow:hidden;background:var(--panel-glass);border:1px solid var(--line-soft);border-radius:var(--radius);padding:17px 19px;transition:border-color .2s,transform .2s,box-shadow .2s;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
+.stat:hover{border-color:color-mix(in srgb,var(--signal) 35%,var(--line-soft));transform:translateY(-3px);box-shadow:var(--shadow);}
+.stat::after{content:'';position:absolute;inset:0;background:var(--grad-accent-soft);opacity:0;transition:opacity .25s;pointer-events:none;}
+.stat:hover::after{opacity:.5;}
+.stat-label{font-size:10px;color:var(--text-faint);text-transform:uppercase;letter-spacing:0.1em;font-weight:700;margin-bottom:6px;position:relative;}
+.stat-value{font-family:'JetBrains Mono',monospace;font-size:23px;font-weight:700;transition:color .3s;position:relative;}
+.stat-value.signal{background:var(--grad-accent);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:var(--signal);}
+.stat-value.amber{color:var(--amber);}
+.stat-value.alert{color:var(--alert);}
+
+.stack{display:flex;flex-direction:column;gap:18px;}
+
+#logBox, #termLogBox{
+  background:linear-gradient(180deg,#05080D,#070B12); border:1px solid var(--line-soft); border-radius:var(--radius-sm);
+  padding:16px 18px; font-family:'JetBrains Mono',monospace; font-size:12.5px;
+  height:320px; overflow-y:auto; line-height:1.65; box-shadow:inset 0 0 40px rgba(0,0,0,0.55);
+}
+#logBox div, #termLogBox div{white-space:pre-wrap;word-break:break-word;animation:lineIn .25s ease both;}
+@keyframes lineIn{from{opacity:0;}to{opacity:1;}}
+.log-plus{color:var(--signal);}
+.log-minus{color:var(--alert);}
+.log-bang{color:var(--amber);font-weight:600;}
+.log-cmd{color:var(--text-dim);opacity:.85;}
+.log-dim{color:var(--text-faint);}
+.log-default{color:#B9C6D6;}
+
+.btn-stop{
+  background:rgba(255,92,114,0.1); color:var(--alert); border:1px solid rgba(255,92,114,0.4);
+  font-size:11px;font-weight:700;letter-spacing:0.05em;padding:7px 14px;border-radius:6px;cursor:pointer;
+  text-transform:uppercase; transition:all .15s;
+}
+.btn-stop:hover{background:rgba(255,92,114,0.18);transform:translateY(-1px);}
+
+.module-progress{height:3px;background:var(--line-soft);border-radius:3px;overflow:hidden;margin-top:10px;}
+.module-progress-bar{height:100%;background:var(--grad-accent);width:0%;transition:width .5s var(--ease);box-shadow:0 0 12px rgba(45,226,196,.6);}
+.module-progress-bar.indeterminate{width:40%;animation:indet 1.3s infinite;}
+@keyframes indet{0%{margin-left:-40%;}100%{margin-left:100%;}}
+
+.module-chip{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;
+  background:var(--panel-raised);border:1px solid var(--line-soft);cursor:pointer;
+  font-size:12.5px;font-weight:600; transition:border-color .18s, transform .18s;
+}
+.module-chip:hover{border-color:var(--signal-dim);transform:translateY(-1px);}
+.module-chip input{accent-color:var(--signal);width:15px;height:15px;}
+.module-chip .cmd{color:var(--text-faint);font-family:'JetBrains Mono',monospace;font-weight:400;font-size:10.5px;margin-left:auto;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+.pill-list{display:flex;flex-wrap:wrap;gap:8px;}
+.pill{background:var(--panel-raised);border:1px solid var(--line-soft);border-radius:20px;padding:5px 12px;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--text);animation:panelIn .3s var(--ease) both;}
+.pill.live{border-color:rgba(51,232,196,0.4);color:var(--signal);}
+.empty-note{color:var(--text-faint);font-size:12.5px;font-family:'JetBrains Mono',monospace;padding:6px 2px;}
+
+.view{display:none;flex-direction:column;gap:18px;}
+.view.active{display:flex;animation:viewIn .32s var(--ease) both;}
+@keyframes viewIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+
+.select-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;}
+select, .field{
+  background:var(--panel-raised);border:1px solid var(--line);color:var(--text);
+  padding:11px 14px;border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:12.5px;
+  outline:none; transition:border-color .2s;
+}
+select:focus,.field:focus{border-color:var(--signal);box-shadow:var(--ring);}
+.btn-ghost{
+  background:var(--panel-raised);border:1px solid var(--line);color:var(--text-dim);
+  padding:11px 18px;border-radius:8px;font-size:12px;font-weight:700;letter-spacing:.04em;cursor:pointer;
+  text-transform:uppercase; transition:all .15s;
+}
+.btn-ghost:hover{border-color:var(--signal);color:var(--signal);transform:translateY(-1px);box-shadow:0 6px 18px -10px rgba(45,226,196,.5);}
+.btn-ghost:focus-visible{outline:none;box-shadow:var(--ring);}
+#resultsBox{
+  width:100%;height:420px;background:#060A0F;border:1px solid var(--line-soft);border-radius:8px;
+  padding:16px 18px;color:#B9C6D6;font-family:'JetBrains Mono',monospace;font-size:12.5px;
+  resize:vertical;outline:none;line-height:1.6;
+}
+
+.tool-row{display:flex;align-items:center;gap:14px;background:var(--panel-raised);border:1px solid var(--line-soft);border-radius:8px;padding:14px 16px; transition:border-color .18s;}
+.tool-row:hover{border-color:var(--line);}
+.tool-row .info{flex:1;min-width:0;}
+.tool-row .name{font-weight:700;font-size:13px;display:flex;align-items:center;gap:8px;}
+.tool-row .cmd{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);margin-top:5px;background:var(--void);border:1px solid var(--line-soft);border-radius:5px;padding:6px 9px;overflow-x:auto;white-space:nowrap;}
+.badge{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:20px;}
+.badge.on{background:rgba(51,232,196,0.12);color:var(--signal);border:1px solid rgba(51,232,196,0.3);}
+.badge.off{background:rgba(113,134,160,0.12);color:var(--text-dim);border:1px solid var(--line);}
+.badge.critical{background:rgba(255,59,107,0.15);color:var(--critical);border:1px solid rgba(255,59,107,0.4);}
+.badge.high{background:rgba(255,92,114,0.13);color:var(--alert);border:1px solid rgba(255,92,114,0.35);}
+.badge.medium{background:rgba(255,180,84,0.13);color:var(--amber);border:1px solid rgba(255,180,84,0.35);}
+.badge.low, .badge.info{background:rgba(113,134,160,0.13);color:var(--text-dim);border:1px solid var(--line);}
+.row-actions{display:flex;gap:8px;flex-shrink:0;}
+.icon-btn{width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;background:var(--void);border:1px solid var(--line-soft);color:var(--text-dim);cursor:pointer;transition:all .15s;}
+.icon-btn:hover{color:var(--signal);border-color:var(--signal-dim);transform:translateY(-1px);}
+.icon-btn.danger:hover{color:var(--alert);border-color:var(--alert);}
+.icon-btn:disabled{opacity:.3;cursor:default;pointer-events:none;}
+.reorder-col{display:flex;flex-direction:column;align-items:center;gap:2px;flex-shrink:0;}
+.reorder-col .icon-btn.tiny{width:26px;height:20px;border-radius:4px;}
+.reorder-col .order-num{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--text-faint);padding:1px 0;}
+
+/* --- Tool availability panel (Modules tab) --- */
+.avail-summary{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:8px;font-size:12.5px;font-weight:600;margin-bottom:12px;animation:panelIn .3s var(--ease) both;}
+.avail-summary.ok{background:rgba(51,232,196,0.08);border:1px solid rgba(51,232,196,0.25);color:var(--signal);}
+.avail-summary.warn{background:rgba(255,180,84,0.08);border:1px solid rgba(255,180,84,0.3);color:var(--amber);}
+.avail-row{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:6px;font-size:12.5px;background:var(--panel-raised);border:1px solid var(--line-soft);margin-bottom:6px;transition:border-color .15s,transform .15s;animation:panelIn .25s var(--ease) both;}
+.avail-row:hover{transform:translateX(2px);border-color:var(--line);}
+.avail-row.avail-ok i{color:var(--signal);}
+.avail-row.avail-missing i{color:var(--amber);}
+.avail-name{font-weight:600;flex:1;}
+.avail-tag{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px;}
+.avail-tag.ok{background:rgba(51,232,196,0.12);color:var(--signal);border:1px solid rgba(51,232,196,0.3);}
+.avail-tag.missing{background:rgba(255,180,84,0.12);color:var(--amber);border:1px solid rgba(255,180,84,0.3);cursor:help;}
+
+/* --- Resources tab: CVE Finder + Payload Generator --- */
+.cve-card{background:var(--panel-raised);border:1px solid var(--line-soft);border-radius:8px;padding:14px 16px;margin-bottom:10px;transition:border-color .18s,transform .18s;animation:panelIn .3s var(--ease) both;}
+.cve-card:hover{border-color:var(--signal-dim);transform:translateY(-1px);}
+.cve-head{display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap;}
+.cve-id{font-size:13px;font-weight:700;color:var(--text);}
+.cve-desc{font-size:12.5px;line-height:1.6;color:var(--text-dim);}
+.sev-tag{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:20px;}
+.sev-tag.critical{background:rgba(255,59,107,0.15);color:var(--critical);border:1px solid rgba(255,59,107,0.4);}
+.sev-tag.high{background:rgba(255,92,114,0.13);color:var(--alert);border:1px solid rgba(255,92,114,0.35);}
+.sev-tag.medium{background:rgba(255,180,84,0.13);color:var(--amber);border:1px solid rgba(255,180,84,0.35);}
+.sev-tag.low{background:rgba(113,134,160,0.13);color:var(--text-dim);border:1px solid var(--line);}
+
+.payload-card{background:var(--panel-raised);border:1px solid var(--line-soft);border-radius:8px;padding:14px 16px;margin-bottom:10px;transition:border-color .18s,transform .18s;animation:panelIn .3s var(--ease) both;}
+.payload-card:hover{border-color:var(--signal-dim);transform:translateY(-1px);}
+.payload-head{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+.payload-code{flex:1;background:#060A0F;border:1px solid var(--line-soft);border-radius:6px;padding:8px 12px;font-size:12px;color:var(--signal);overflow-x:auto;white-space:pre;}
+.payload-meta{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;}
+.payload-context-tag{font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 9px;border-radius:20px;background:rgba(120,150,255,0.12);color:#9AB0FF;border:1px solid rgba(120,150,255,0.3);}
+.payload-tag{font-size:9.5px;padding:2px 9px;border-radius:20px;background:var(--panel);color:var(--text-faint);border:1px solid var(--line-soft);}
+.payload-note{font-size:12px;line-height:1.55;color:var(--text-dim);}
+.tag-filter-chip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-dim);background:var(--panel-raised);border:1px solid var(--line-soft);border-radius:20px;padding:5px 12px;cursor:pointer;transition:border-color .15s,color .15s;}
+.tag-filter-chip:hover{border-color:var(--line);color:var(--text);}
+.tag-filter-chip input{accent-color:var(--signal);cursor:pointer;}
+
+
+/* --- Micro-interactions: press feedback across all interactive controls --- */
+.btn-primary:active,.btn-execute:active,.icon-btn:active,.nav-btn:active,.quick-chip:active{transform:scale(.96);}
+.btn-primary,.btn-execute{will-change:transform;}
+button{transition:transform .12s var(--ease),filter .15s,border-color .15s,background .15s,color .15s;}
+
+/* --- Card hover lift, applied broadly for a more tactile feel --- */
+.stat:hover{transform:translateY(-2px);border-color:var(--line);}
+.history-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px -12px rgba(0,0,0,0.5);}
+.chain-card:hover{transform:translateY(-2px);}
+
+/* --- Toast stacking: multiple toasts sit above one another --- */
+#toastContainer{position:fixed;bottom:24px;right:24px;display:flex;flex-direction:column-reverse;gap:10px;z-index:60;pointer-events:none;}
+#toastContainer .toast{position:static;pointer-events:auto;}
+
+/* --- Skeleton loading shimmer, for panels awaiting a fetch --- */
+@keyframes shimmer{0%{background-position:-200% 0;}100%{background-position:200% 0;}}
+.skeleton{background:linear-gradient(90deg, var(--panel-raised) 25%, var(--line-soft) 50%, var(--panel-raised) 75%);background-size:200% 100%;animation:shimmer 1.4s ease infinite;border-radius:6px;height:14px;}
+
+/* --- Smooth number count-up target class (used by animateNumber JS helper) --- */
+.stat-value.counting{transition:color .3s;}
+
+.add-row{display:flex;flex-wrap:wrap;gap:10px;}
+.add-row input{flex:1;min-width:180px;}
+
+.btn-primary{background:var(--signal);color:#04211C;border:1px solid var(--signal);font-weight:700;padding:12px 20px;border-radius:8px;font-size:12px;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;width:100%;transition:filter .15s,transform .15s;}
+.btn-primary:hover{filter:brightness(1.1);transform:translateY(-1px);}
+
+.modal-veil{position:fixed;inset:0;background:rgba(4,7,12,0.7);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;z-index:50;padding:20px;transition:opacity .2s;}
+.modal-veil.active{display:flex;}
+.modal{background:var(--panel-raised);border:1px solid var(--line);border-radius:12px;padding:24px;width:100%;max-width:460px;box-shadow:0 30px 60px -20px rgba(0,0,0,0.7);animation:modalIn .25s var(--ease) both;}
+@keyframes modalIn{from{opacity:0;transform:scale(.96) translateY(6px);}to{opacity:1;transform:scale(1) translateY(0);}}
+.modal h3{margin:0 0 4px 0;font-size:14px;display:flex;align-items:center;gap:8px;}
+.modal p.hint{margin:0 0 18px 0;color:var(--text-dim);font-size:11.5px;}
+.modal label{display:block;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);margin-bottom:6px;}
+.modal .field-group{margin-bottom:14px;}
+.modal input[type=text],.modal input[type=password]{width:100%;background:var(--void);}
+.modal-actions{display:flex;gap:10px;margin-top:18px;}
+.modal-actions .btn-ghost, .modal-actions .btn-primary{width:auto;flex:1;}
+.toggle-row{display:flex;align-items:center;gap:10px;margin-top:2px;}
+
+.toast{position:fixed;bottom:24px;right:24px;background:var(--panel-raised);border:1px solid var(--signal-dim);color:var(--text);padding:12px 18px;border-radius:8px;font-size:12.5px;box-shadow:0 10px 30px rgba(0,0,0,0.5);display:flex;align-items:center;gap:10px;z-index:60;opacity:0;transform:translateY(8px);transition:all .25s var(--ease);}
+.toast.show{opacity:1;transform:translateY(0);}
+
+.chain-card{background:var(--panel-raised);border:1px solid var(--line-soft);border-left:3px solid var(--critical);border-radius:8px;padding:16px 18px;animation:panelIn .3s var(--ease) both;}
+.chain-card.impact-high{border-left-color:var(--alert);}
+.chain-card.impact-medium{border-left-color:var(--amber);}
+.chain-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap;}
+.chain-title{font-weight:700;font-size:13.5px;}
+.chain-steps{margin:10px 0 0 0;padding-left:18px;font-size:12px;color:var(--text-dim);line-height:1.7;}
+.chain-meta{font-size:10.5px;color:var(--text-faint);font-family:'JetBrains Mono',monospace;margin-top:10px;padding-top:10px;border-top:1px solid var(--line-soft);}
+.chain-remediation{margin-top:8px;font-size:12px;color:var(--signal);}
+
+.vuln-row{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--panel-raised);border-radius:6px;border:1px solid var(--line-soft);font-size:12px;}
+.vuln-row .t{flex:1;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+.risk-gauge{display:flex;align-items:center;gap:14px;}
+.risk-ring{width:64px;height:64px;border-radius:50%;position:relative;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:16px;flex-shrink:0;background:conic-gradient(var(--critical) calc(var(--pct,0)*1%), var(--line-soft) 0);transition:background 1s var(--ease);}
+.risk-ring::before{content:'';position:absolute;inset:6px;background:var(--panel);border-radius:50%;}
+.risk-ring span{position:relative;z-index:1;}
+
+.history-card{background:var(--panel-raised);border:1px solid var(--line-soft);border-radius:8px;padding:14px 16px;cursor:pointer;transition:all .18s;display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+.history-card:hover{border-color:var(--signal-dim);transform:translateX(2px);}
+.history-card .htarget{font-weight:700;font-size:13px;flex:1;}
+.history-card .hmeta{font-size:11px;color:var(--text-dim);font-family:'JetBrains Mono',monospace;}
+
+.chat-wrap{display:flex;flex-direction:column;height:520px;}
+.chat-log{flex:1;overflow-y:auto;padding:6px 4px;display:flex;flex-direction:column;gap:12px;}
+.msg{max-width:78%;padding:11px 14px;border-radius:12px;font-size:13px;line-height:1.55;animation:msgIn .25s var(--ease) both;white-space:pre-wrap;word-break:break-word;}
+@keyframes msgIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+.msg.user{align-self:flex-end;background:rgba(51,232,196,0.12);border:1px solid rgba(51,232,196,0.3);border-bottom-right-radius:3px;}
+.msg.assistant{align-self:flex-start;background:var(--panel-raised);border:1px solid var(--line-soft);border-bottom-left-radius:3px;}
+.msg.error{align-self:flex-start;background:rgba(255,92,114,0.1);border:1px solid rgba(255,92,114,0.3);color:var(--alert);}
+.msg.assistant p{margin:0 0 8px 0;}
+.msg.assistant p:last-child{margin-bottom:0;}
+.msg.assistant strong{color:var(--signal);font-weight:700;}
+.msg.assistant em{color:var(--amber);font-style:normal;}
+.msg.assistant code{background:var(--void);border:1px solid var(--line-soft);border-radius:4px;padding:1px 6px;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--signal);}
+.msg.assistant pre{background:var(--void);border:1px solid var(--line-soft);border-radius:8px;padding:12px 14px;overflow-x:auto;margin:8px 0;}
+.msg.assistant pre code{background:none;border:none;padding:0;color:#B9C6D6;}
+.msg.assistant ul,.msg.assistant ol{margin:6px 0;padding-left:20px;}
+.msg.assistant li{margin-bottom:4px;}
+.msg.assistant a{color:var(--signal);}
+.stream-cursor{display:inline-block;width:7px;height:15px;background:var(--signal);margin-left:2px;vertical-align:text-bottom;animation:cursorBlink 0.9s step-end infinite;border-radius:1px;}
+@keyframes cursorBlink{0%,49%{opacity:1;}50%,100%{opacity:0;}}
+.typing{align-self:flex-start;display:flex;gap:4px;padding:12px 16px;background:var(--panel-raised);border:1px solid var(--line-soft);border-radius:12px;border-bottom-left-radius:3px;}
+.typing span{width:6px;height:6px;border-radius:50%;background:var(--text-dim);animation:typingDot 1.2s infinite ease-in-out;}
+.typing span:nth-child(2){animation-delay:.15s;}
+.typing span:nth-child(3){animation-delay:.3s;}
+@keyframes typingDot{0%,60%,100%{transform:translateY(0);opacity:.4;}30%{transform:translateY(-4px);opacity:1;}}
+.chat-input-row{display:flex;gap:10px;margin-top:14px;}
+.chat-input-row input{flex:1;background:var(--panel-raised);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:8px;font-size:13px;outline:none;transition:border-color .2s;}
+.chat-input-row input:focus{border-color:var(--signal);}
+.quick-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+.quick-chip{background:var(--panel-raised);border:1px solid var(--line-soft);color:var(--text-dim);font-size:11px;padding:6px 12px;border-radius:20px;cursor:pointer;transition:all .15s;}
+.quick-chip:hover{border-color:var(--signal-dim);color:var(--signal);}
+
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+@media(max-width:700px){.settings-grid{grid-template-columns:1fr;}}
+.settings-field label{display:block;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);margin-bottom:6px;}
+.settings-field input{width:100%;}
+.secrets-list{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;}
+.secret-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:7px;background:var(--panel-raised);border:1px solid var(--line-soft);}
+.secret-row .s-meta{flex:1;min-width:0;}
+.secret-row .s-name{font-weight:700;font-size:13px;display:flex;align-items:center;gap:8px;}
+.secret-row .s-hint{font-size:11px;color:var(--text-dim);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.secret-row .s-val{font-family:var(--mono,monospace);font-size:12px;color:var(--text-dim);min-width:120px;text-align:right;}
+.secret-row input{width:170px;}
+.secret-pill{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:10px;}
+.secret-pill.set{background:rgba(46,204,113,.14);color:#2ecc71;}
+.secret-pill.unset{background:var(--line-soft);color:var(--text-dim);}
+.secret-add{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.cat-group{margin-bottom:18px;}
+.cat-head{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--signal);margin:0 0 8px 2px;display:flex;align-items:center;gap:8px;}
+.cat-head .cat-count{color:var(--text-dim);font-weight:600;letter-spacing:0;}
+.module-chip-row{display:flex;flex-wrap:wrap;gap:8px;}
+/* Autopilot */
+.autopilot-panel{position:relative;overflow:hidden;border:1px solid color-mix(in srgb,var(--signal) 40%,var(--line-soft));
+  background:linear-gradient(135deg,color-mix(in srgb,var(--signal) 7%,var(--panel)) 0%,var(--panel) 60%);}
+@property --ang{syntax:'<angle>';initial-value:0deg;inherits:false;}
+@keyframes angSpin{to{--ang:360deg;}}
+.autopilot-panel .panel-head,.autopilot-panel .hint,.autopilot-panel .ap-controls,
+.autopilot-panel .ap-current,.autopilot-panel .ap-handoff{position:relative;z-index:1;}
+.autopilot-panel::after{content:'';position:absolute;inset:0;border-radius:var(--radius);z-index:0;pointer-events:none;
+  padding:1.4px;
+  background:conic-gradient(from var(--ang),transparent 0 54%,rgba(45,226,196,.95) 70%,rgba(124,139,255,.85) 82%,transparent 92% 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+  animation:angSpin 5s linear infinite;}
+.autopilot-panel .ap-glow{position:absolute;top:-60%;right:-20%;width:420px;height:420px;pointer-events:none;z-index:0;
+  background:radial-gradient(circle,color-mix(in srgb,var(--signal) 22%,transparent) 0%,transparent 70%);
+  filter:blur(8px);animation:apGlow 6s ease-in-out infinite;}
+@keyframes apGlow{0%,100%{transform:translate(0,0) scale(1);opacity:.7;}50%{transform:translate(-20px,20px) scale(1.15);opacity:1;}}
+.ap-tag{font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--signal);
+  background:color-mix(in srgb,var(--signal) 14%,transparent);padding:3px 8px;border-radius:10px;margin-left:8px;vertical-align:middle;}
+.ap-live{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:700;color:var(--signal);text-transform:uppercase;letter-spacing:.06em;}
+.ap-dot{width:8px;height:8px;border-radius:50%;background:var(--signal);box-shadow:0 0 0 0 color-mix(in srgb,var(--signal) 70%,transparent);animation:apPulse 1.4s infinite;}
+@keyframes apPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--signal) 60%,transparent);}70%{box-shadow:0 0 0 9px transparent;}100%{box-shadow:0 0 0 0 transparent;}}
+.ap-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;position:relative;z-index:1;}
+.ap-controls .field{flex:1;min-width:220px;}
+.ap-current{margin-top:12px;font-size:12.5px;color:var(--signal);display:flex;align-items:center;gap:9px;font-family:var(--mono,monospace);
+  animation:panelIn .3s var(--ease) both;}
+.ap-handoff{margin-top:14px;animation:panelIn .35s var(--ease) both;}
+.ap-handoff h4{font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--text);margin:0 0 10px;display:flex;align-items:center;gap:8px;}
+.lead-row{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:7px;background:var(--panel-raised);
+  border:1px solid var(--line-soft);margin-bottom:7px;transition:border-color .15s,transform .15s;animation:panelIn .3s var(--ease) both;}
+.lead-row:hover{border-color:color-mix(in srgb,var(--signal) 50%,var(--line-soft));transform:translateX(2px);}
+.lead-prio{font-size:10px;font-weight:800;padding:3px 7px;border-radius:5px;flex-shrink:0;min-width:26px;text-align:center;}
+.lead-prio.p1{background:rgba(231,76,60,.16);color:#e74c3c;}
+.lead-prio.p2{background:rgba(243,156,18,.16);color:#f39c12;}
+.lead-prio.p3{background:rgba(46,204,113,.14);color:#2ecc71;}
+.lead-body{flex:1;min-width:0;}
+.lead-url{font-family:var(--mono,monospace);font-size:12.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lead-why{font-size:11px;color:var(--text-dim);margin-top:1px;}
+.lead-acts{display:flex;gap:6px;flex-shrink:0;}
+.hint-text{color:var(--text-faint);font-size:11px;margin-top:6px;}
+
+.action-card{background:var(--panel-raised);border:1px solid var(--signal-dim);border-radius:10px;padding:14px 16px;align-self:flex-start;max-width:85%;animation:panelIn .3s var(--ease) both;}
+.action-card .ac-head{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--signal);margin-bottom:8px;}
+.action-card .ac-preview{font-size:13px;color:var(--text);margin-bottom:6px;}
+.action-card .ac-detail{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);background:var(--void);border:1px solid var(--line-soft);border-radius:6px;padding:8px 10px;margin-bottom:10px;overflow-x:auto;white-space:pre-wrap;word-break:break-word;}
+.action-card .ac-buttons{display:flex;gap:8px;}
+.action-card .ac-buttons button{flex:1;padding:9px 14px;border-radius:6px;font-size:11.5px;font-weight:700;letter-spacing:.04em;cursor:pointer;text-transform:uppercase;transition:all .15s;}
+.ac-apply{background:var(--signal);color:#04211C;border:1px solid var(--signal);}
+.ac-apply:hover{filter:brightness(1.1);}
+.ac-discard{background:transparent;color:var(--text-dim);border:1px solid var(--line);}
+.ac-discard:hover{border-color:var(--alert);color:var(--alert);}
+.action-card.resolved{opacity:.6;}
+.action-card .ac-status{font-size:11px;font-weight:700;padding:6px 0;text-align:center;}
+.action-card .ac-status.applied{color:var(--signal);}
+.action-card .ac-status.discarded{color:var(--text-dim);}
+
+.changelog-card{display:flex;align-items:center;gap:12px;background:var(--panel-raised);border:1px solid var(--line-soft);border-radius:8px;padding:12px 14px;flex-wrap:wrap;}
+.changelog-card .cl-desc{flex:1;min-width:180px;font-size:12.5px;font-weight:600;}
+.changelog-card .cl-meta{font-size:10.5px;color:var(--text-faint);font-family:'JetBrains Mono',monospace;}
+.changelog-card .cl-revert{background:transparent;border:1px solid var(--line);color:var(--text-dim);padding:7px 14px;border-radius:6px;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;transition:all .15s;}
+.changelog-card .cl-revert:hover{border-color:var(--alert);color:var(--alert);}
+.changelog-card.is-reverted{opacity:.5;}
+.changelog-card .cl-reverted-badge{font-size:9.5px;font-weight:700;color:var(--text-dim);background:var(--void);border:1px solid var(--line);padding:3px 8px;border-radius:20px;text-transform:uppercase;}
+
+.kbd-hint{display:inline-flex;align-items:center;gap:4px;background:var(--void);border:1px solid var(--line);padding:1px 6px;border-radius:4px;font-size:10px;color:var(--text-dim);font-family:'JetBrains Mono',monospace;}
+
+@media(max-width:820px){
+  .sidebar{position:fixed;left:0;bottom:0;top:auto;width:100%;height:auto;flex-direction:row;padding:8px;z-index:40;border-right:none;border-top:1px solid var(--line-soft);overflow-x:auto;}
+  .brand,.sidebar-foot{display:none;}
+  .nav{flex-direction:row;flex:1;justify-content:space-around;padding:0;}
+  .nav-btn span{display:none;}
+  .main{padding:20px 16px 90px 16px;}
+  .target-form input{width:100%;}
+}
+
+.search-input{width:100%;background:var(--panel-raised);border:1px solid var(--line);color:var(--text);padding:11px 14px;border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:12.5px;outline:none;transition:border-color .2s;}
+.search-input:focus{border-color:var(--signal);}
+
+.jarvis-banner{background:linear-gradient(135deg, rgba(51,232,196,.08), rgba(255,180,84,.06));border:1px solid var(--line-soft);border-radius:8px;padding:14px 16px;display:flex;align-items:center;gap:14px;margin-bottom:14px;}
+.jarvis-banner i{font-size:24px;color:var(--signal);flex-shrink:0;}
+.jarvis-banner .jb-body{flex:1;font-size:12.5px;color:var(--text-dim);line-height:1.5;}
+.jarvis-banner .jb-body strong{color:var(--text);}
+
+.compare-grid{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:start;}
+.compare-col{background:var(--panel-raised);border:1px solid var(--line-soft);border-radius:8px;padding:14px;}
+.compare-arrow{display:flex;align-items:center;justify-content:center;color:var(--signal-dim);font-size:18px;}
+.compare-stat{font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:700;margin-top:4px;}
+</style>
+</head>
+<body>
+<div class="grid-veil"></div>
+
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <div class="reticle"><i class="fa-solid fa-satellite-dish"></i></div>
+        <div>
+          <div class="brand-title display" id="brandTitle">A · I · R</div>
+          <div class="brand-sub" id="brandSubtitle">Unified Platform</div>
+        </div>
+      </div>
+    </div>
+    <nav class="nav">
+      <button class="nav-btn active" data-view="dashboard" onclick="switchView('dashboard')"><i class="fa-solid fa-chart-line"></i><span>Dashboard</span></button>
+      <button class="nav-btn" data-view="chains" onclick="switchView('chains')"><i class="fa-solid fa-link"></i><span>Chains & Reports</span><span class="nav-badge" id="chainBadge" style="display:none;">0</span></button>
+      <button class="nav-btn" data-view="history" onclick="switchView('history')"><i class="fa-solid fa-clock-rotate-left"></i><span>History</span></button>
+      <button class="nav-btn" data-view="workflows" onclick="switchView('workflows')"><i class="fa-solid fa-bolt"></i><span>Workflows</span></button>
+      <button class="nav-btn" data-view="assistant" onclick="switchView('assistant')"><i class="fa-solid fa-robot"></i><span>AI Assistant</span></button>
+      <button class="nav-btn" data-view="config" onclick="switchView('config')"><i class="fa-solid fa-sliders"></i><span>Modules</span></button>
+      <button class="nav-btn" data-view="resources" onclick="switchView('resources')"><i class="fa-solid fa-book-open"></i><span>Resources</span></button>
+      <button class="nav-btn" data-view="settings" onclick="switchView('settings')"><i class="fa-solid fa-gear"></i><span>Settings</span></button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="status-pill"><span class="dot" id="sideDot"></span><span id="sideStatus" class="mono">IDLE</span></div>
+      <div class="status-pill" style="margin-top:6px;"><span class="dot" id="aiDot"></span><span id="aiStatus" class="mono">AI · …</span></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1 class="display"><i class="fa-solid fa-shield-halved" style="color:var(--signal);font-size:16px;"></i> <span id="topbarTitle">Automated Recon &amp; Red-Team Pipeline</span></h1>
+        <p class="mono">Free &amp; open-source · local-first · <span id="buildTag">build</span></p>
+      </div>
+      <div class="target-form">
+        <input type="text" id="targetInput" placeholder="target.com" class="mono">
+        <button class="btn-execute" id="execBtn" onclick="startScan()"><i class="fa-solid fa-bolt"></i> EXECUTE</button>
+      </div>
+    </div>
+
+    <div class="grid stats-row">
+      <div class="stat"><div class="stat-label">Target</div><div class="stat-value mono" id="statTarget">—</div></div>
+      <div class="stat"><div class="stat-label">Subdomains</div><div class="stat-value signal mono" id="statSubs">0</div></div>
+      <div class="stat"><div class="stat-label">Live Hosts</div><div class="stat-value amber mono" id="statLive">0</div></div>
+      <div class="stat"><div class="stat-label">Findings</div><div class="stat-value alert mono" id="statFindings">0</div></div>
+      <div class="stat"><div class="stat-label">Risk Score</div><div class="stat-value mono" id="statRisk" style="color:var(--critical);">0.0</div></div>
+    </div>
+
+    <div class="view active" id="view-dashboard">
+      <div class="panel autopilot-panel">
+        <div class="ap-glow"></div>
+        <div class="panel-head">
+          <div class="panel-title"><i class="fa-solid fa-wand-magic-sparkles"></i> Autopilot <span class="ap-tag">adaptive · hands-off</span></div>
+          <span class="ap-live" id="apLive" style="display:none;"><span class="ap-dot"></span> hunting…</span>
+        </div>
+        <p class="hint" style="margin:2px 0 12px;">One domain in → it maps the surface, then chains itself into exactly the tools your findings justify (XSS→Dalfox, GraphQL→introspection, params→injection, JS→secrets…) and hands you a ranked list of leads to open in Burp. Scope-gated by your in-scope list.</p>
+        <div class="ap-controls">
+          <input type="text" id="apTarget" class="field mono" placeholder="target.com (or leave blank + use in-scope list)">
+          <button class="btn-execute" id="apBtn" onclick="startAutopilot(false)"><i class="fa-solid fa-wand-magic-sparkles"></i> Launch Autopilot</button>
+          <button class="btn-ghost" id="apScopeBtn" onclick="startAutopilot(true)" title="Run every in-scope domain from scope.json"><i class="fa-solid fa-list-check"></i> Run in-scope list</button>
+        </div>
+        <div class="ap-current" id="apCurrent" style="display:none;"><i class="fa-solid fa-gear fa-spin"></i> <span id="apCurrentText">Starting…</span></div>
+        <div id="apHandoff" class="ap-handoff" style="display:none;"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><i class="fa-solid fa-terminal"></i> Live Pipeline Terminal</div>
+          <button class="btn-stop" onclick="stopScan()"><i class="fa-solid fa-stop"></i> Stop Pipeline</button>
+        </div>
+        <div id="logBox"><div class="log-dim">[*] System initialized. Awaiting execution...</div></div>
+        <div class="module-progress"><div class="module-progress-bar" id="moduleProgressBar"></div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title"><i class="fa-solid fa-sliders"></i> Active Modules</div></div>
+        <div class="grid" id="activeToolsContainer" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr));"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><i class="fa-solid fa-square-terminal"></i> Quick Command Runner</div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn-stop" id="termStopBtn" onclick="stopTerminalCommand()" style="display:none;"><i class="fa-solid fa-stop"></i> Stop</button>
+          </div>
+        </div>
+        <div class="hint-text" style="margin-bottom:10px;">
+          Runs directly on this machine, outside the scan pipeline — for installing tools, checking versions, or any one-off command.
+          Not a full interactive shell: commands needing input (like a <span class="mono">sudo</span> password prompt) will hang until they time out. For those, use a real terminal instead.
+        </div>
+        <div class="add-row">
+          <input type="text" id="termCommand" class="field mono" placeholder="e.g. go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest" onkeydown="if(event.key==='Enter')runTerminalCommand()">
+          <button class="btn-execute" style="border-radius:8px;" id="termRunBtn" onclick="runTerminalCommand()"><i class="fa-solid fa-play"></i> Run</button>
+        </div>
+        <div id="termLogBox" style="margin-top:12px;height:180px;"><div class="log-dim">[*] Idle. Enter a command above.</div></div>
+      </div>
+    </div>
+
+    <div class="view" id="view-chains">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><i class="fa-solid fa-link"></i> Correlated Exploit Chains</div>
+        </div>
+        <div class="risk-gauge" style="margin-bottom:18px;">
+          <div class="risk-ring" id="riskRing" style="--pct:0;"><span id="riskRingValue">0.0</span></div>
+          <div>
+            <div style="font-weight:700;font-size:13px;">Overall Risk Score</div>
+            <div class="hint-text">Weighted by finding severity across the most recent scan.</div>
+          </div>
+        </div>
+        <div class="stack" id="chainList"><span class="empty-note">// Run a scan to correlate findings into exploit chains.</span></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title"><i class="fa-solid fa-bug"></i> Live Findings</div></div>
+        <div class="stack" id="vulnList"><span class="empty-note">// No findings yet.</span></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><i class="fa-solid fa-file-export"></i> Generate Reports</div>
+        </div>
+        <div class="hint-text" style="margin-bottom:14px;">One-click export of any saved scan as a self-contained, shareable artifact. HTML reports are inline-CSS and work offline.</div>
+        <div class="stack" id="reportsList"><span class="empty-note">// Loading saved scans...</span></div>
+      </div>
+    </div>
+
+    <div class="view" id="view-history">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><i class="fa-solid fa-magnifying-glass"></i> Search Past Scans</div>
+        </div>
+        <input class="search-input" id="historySearch" placeholder="Search targets, finding text, vulnerabilities..." onkeyup="if(event.key==='Enter') searchHistory();">
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-ghost" onclick="searchHistory()"><i class="fa-solid fa-search"></i> Search</button>
+          <button class="btn-ghost" onclick="fetchDbHistory()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        </div>
+        <div class="stack" id="searchResults" style="margin-top:12px;"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title"><i class="fa-solid fa-database"></i> Scan Database</div></div>
+        <div class="stack" id="dbHistoryList"><span class="empty-note">// No completed scans recorded yet.</span></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title"><i class="fa-solid fa-folder-open"></i> Raw Tool Output</div></div>
+        <div class="select-row">
+          <select id="scanSelector" onchange="loadScanFiles()" class="mono" style="flex:1;min-width:220px;">
+            <option value="">-- Select Scan Session --</option>
+          </select>
+          <select id="fileSelector" class="mono" style="flex:1;min-width:220px;" disabled>
+            <option value="">-- Select File --</option>
+          </select>
+          <button class="btn-execute" style="border-radius:8px;" onclick="viewSelectedFile()"><i class="fa-solid fa-download"></i> LOAD</button>
+          <button class="btn-ghost" onclick="clearResults()"><i class="fa-solid fa-trash"></i></button>
+        </div>
+        <textarea id="resultsBox" readonly placeholder="// Select a scan session and file to render output..."></textarea>
+      </div>
+    </div>
+
+    <div class="view" id="view-workflows">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><i class="fa-solid fa-bolt"></i> Scheduled Scans</div>
+          <button class="icon-btn" title="Refresh" onclick="loadSchedules()"><i class="fa-solid fa-rotate"></i></button>
+        </div>
+        <div class="hint-text" style="margin-bottom:14px;">
+          AIR can run any scan on a recurring schedule. Try asking the AI: <span class="mono">"scan example.com every 24 hours"</span>.
+        </div>
+        <div class="add-row" style="margin-bottom:14px;">
+          <input class="field" id="schedTarget" placeholder="target.com">
+          <input class="field" id="schedInterval" type="number" min="0.5" step="0.5" placeholder="Hours (e.g. 24)">
+          <button class="btn-execute" style="border-radius:8px;" onclick="createSchedule()"><i class="fa-solid fa-plus"></i> Schedule</button>
+        </div>
+        <div class="stack" id="schedulesList"><span class="empty-note">// No scheduled scans yet.</span></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><i class="fa-solid fa-code-compare"></i> Compare Scans</div>
+        </div>
+        <div class="select-row">
+          <select id="compareA" class="mono" style="flex:1;min-width:180px;"><option value="">Scan A</option></select>
+          <select id="compareB" class="mono" style="flex:1;min-width:180px;"><option value="">Scan B</option></select>
+          <button class="btn-execute" style="border-radius:8px;" onclick="compareScans()"><i class="fa-solid fa-arrows-left-right"></i> Compare</button>
+        </div>
+        <div id="compareResult"></div>
+      </div>
+    </div>
+
+    <div class="view" id="view-assistant">
+      <div class="jarvis-banner">
+        <i class="fa-solid fa-wand-magic-sparkles"></i>
+        <div class="jb-body">
+          <strong>AIR</strong> — your local AI co-pilot. Talk to it in plain English. It can analyze scans, run new ones, add/remove modules, change the theme, rename tabs, generate reports, schedule recurring scans, search history, and more. Every change is previewed and one-click revertable.
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><i class="fa-solid fa-robot"></i> Recon Co-Pilot</div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="providerSelector" class="mono" style="font-size:11px;padding:8px 12px;" onchange="switchProvider()" title="Switch AI provider — chat memory is shared across all of them">
+              <option value="ollama">Ollama (local)</option>
+              <option value="anthropic">Claude</option>
+              <option value="openai">GPT</option>
+              <option value="gemini">Gemini</option>
+              <option value="openrouter">OpenRouter</option>
+              <option value="openai_compat">Custom</option>
+            </select>
+            <input id="modelField" class="mono" style="font-size:11px;padding:8px 12px;width:150px;" placeholder="model" title="Model name" onchange="switchProvider()">
+            <select id="modelSelector" class="mono" style="font-size:11px;padding:8px 12px;" onchange="document.getElementById('modelField').value=this.value;switchProvider();"></select>
+            <button class="icon-btn" title="Refresh models" onclick="loadModels()"><i class="fa-solid fa-rotate"></i></button>
+            <button class="icon-btn" title="Clear chat" onclick="clearChat()"><i class="fa-solid fa-broom"></i></button>
+          </div>
+        </div>
+
+        <div class="quick-actions" id="quickActionsNormal">
+          <div class="quick-chip" onclick="sendQuickPrompt('Summarize the current scan findings and what I should fix first.')">Summarize findings</div>
+          <div class="quick-chip" onclick="sendQuickPrompt('Explain the highest-impact exploit chain in simple terms.')">Explain top chain</div>
+          <div class="quick-chip" onclick="sendQuickPrompt('Generate a remediation plan I can follow right now.')">Remediation plan</div>
+          <div class="quick-chip" onclick="sendQuickPrompt('List all critical and high findings.')">Show criticals</div>
+          <div class="quick-chip" onclick="sendQuickPrompt('Run a scan on example.com with all enabled modules.')">Run scan</div>
+          <div class="quick-chip" onclick="sendQuickPrompt('Export the most recent scan as an HTML report.')">Export report</div>
+        </div>
+        <div class="quick-actions" id="quickActionsAgent" style="display:none;">
+          <div class="quick-chip" onclick="sendQuickPrompt('Change the accent color to neon purple.')">Accent → purple</div>
+          <div class="quick-chip" onclick="sendQuickPrompt('Make the background deep red.')">Background → red</div>
+          <div class="quick-chip" onclick="sendQuickPrompt('Rename the Dashboard tab to Home.')">Rename tab</div>
+          <div class="quick-chip" onclick="sendQuickPrompt('Add a new module called WPScan with command: wpscan --url {target} --no-banner -o {output_dir}/wpscan.txt')">Add WPScan module</div>
+          <div class="quick-chip" onclick="sendQuickPrompt('Schedule a scan on example.com every 24 hours.')">Schedule scan</div>
+        </div>
+        <div class="quick-actions" style="border-top:1px solid var(--line-soft);padding-top:10px;margin-top:6px;">
+          <div class="quick-chip" onclick="toggleAgentMode()" id="agentModeChip"><i class="fa-solid fa-toggle-off"></i> <span id="agentModeText">Agent mode: OFF</span></div>
+          <span class="hint-text" style="margin-left:auto;">Try: <span class="mono">"turn the accent green"</span> · <span class="mono">"add a Nikto module"</span> · <span class="mono">"what should I fix first?"</span></span>
+        </div>
+
+        <div class="chat-wrap">
+          <div class="chat-log" id="chatLog">
+            <div class="msg assistant">Hey — I'm your local recon co-pilot. Once you run a scan I can see the target, subdomains, findings, and exploit chains automatically. Ask me anything. Turn on <strong>Agent Mode</strong> above if you want me to propose theme or module changes — you'll always get a preview to approve first. <span class="kbd-hint">/</span> to focus the input.</div>
+          </div>
+          <div class="chat-input-row">
+            <input type="text" id="chatInput" class="mono" placeholder="Talk to AIR in plain English..." onkeydown="if(event.key==='Enter') sendChat();">
+            <button class="btn-execute" style="border-radius:8px;" onclick="sendChat()"><i class="fa-solid fa-paper-plane"></i></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><i class="fa-solid fa-clock-rotate-left"></i> Recent Jarvis Changes</div>
+          <button class="icon-btn" title="Refresh" onclick="loadChangelog()"><i class="fa-solid fa-rotate"></i></button>
+        </div>
+        <div class="stack" id="changelogList"><span class="empty-note">// No agent changes applied yet.</span></div>
+      </div>
+    </div>
+
+    <div class="view" id="view-config">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><i class="fa-solid fa-list-check"></i> Tool Availability</div>
+          <button class="icon-btn" title="Re-check" onclick="renderToolAvailability()"><i class="fa-solid fa-rotate"></i></button>
+        </div>
+        <div class="stack" id="toolAvailabilityList"><span class="empty-note">// Checking installed binaries...</span></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title"><i class="fa-solid fa-boxes-stacked"></i> Installed Modules</div></div>
+        <div class="stack" id="toolListTable"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title"><i class="fa-solid fa-plus"></i> Register New Module</div></div>
+        <div class="add-row">
+          <input type="text" id="newToolName" class="field mono" placeholder="Module name (e.g. Nuclei)" style="max-width:220px;">
+          <input type="text" id="newToolCat" class="field mono" placeholder="Category (e.g. Recon)" style="max-width:170px;">
+          <input type="text" id="newToolCmd" class="field mono" placeholder="Command — {target} {output_dir} {secret:name} …">
+          <button class="btn-execute" style="border-radius:8px;" onclick="addNewTool()"><i class="fa-solid fa-plus"></i> Add</button>
+        </div>
+        <div class="hint-text" style="margin-top:8px;">
+          Placeholders: <span class="mono">{target}</span> <span class="mono">{output_dir}</span>
+          <span class="mono">{github_token}</span> <span class="mono">{secret:name}</span>
+          <span class="mono">{seclists}</span> <span class="mono">{fuzzing_templates}</span> <span class="mono">{tools_dir}</span>.
+          Note: use <span class="mono">httpx-toolkit</span> for ProjectDiscovery httpx (plain <span class="mono">httpx</span> is the Python client on Kali). Or ask the AI: <span class="mono">"add a Nikto module"</span>.
+        </div>
+      </div>
+
+      <div class="panel">
+        <button class="btn-primary" onclick="saveToolsToBackend()"><i class="fa-solid fa-floppy-disk"></i>&nbsp; Commit Configuration to Disk</button>
+      </div>
+    </div>
+
+    <div class="view" id="view-resources">
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title"><i class="fa-solid fa-shield-virus"></i> CVE Finder</div></div>
+        <div class="add-row">
+          <input type="text" id="cveKeyword" class="field mono" placeholder="e.g. apache, log4j, wordpress" onkeydown="if(event.key==='Enter')runCveLookup()">
+          <button class="btn-execute" style="border-radius:8px;" onclick="runCveLookup()"><i class="fa-solid fa-magnifying-glass"></i> Lookup</button>
+        </div>
+        <div class="hint-text" style="margin-top:8px;">Free NVD data, cached locally for speed on repeat lookups. Matches are keyword-based — verify against the target's exact version before reporting.</div>
+        <div class="stack" id="cveResults" style="margin-top:14px;"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title"><i class="fa-solid fa-flask"></i> Payload Generator</div></div>
+        <div class="add-row">
+          <select id="payloadClass" class="field mono" style="flex:1;min-width:160px;" onchange="onPayloadClassChange()">
+            <option value="">-- Vulnerability class --</option>
+          </select>
+          <select id="payloadContext" class="field mono" style="flex:1;min-width:160px;">
+            <option value="">Any context</option>
+          </select>
+          <button class="btn-execute" style="border-radius:8px;" onclick="runPayloadGenerator()"><i class="fa-solid fa-flask"></i> Generate</button>
+        </div>
+        <div id="payloadTagFilters" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;"></div>
+        <div class="stack" id="payloadResults" style="margin-top:14px;"></div>
+      </div>
+    </div>
+
+    <div class="view" id="view-settings">
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title"><i class="fa-solid fa-shield-halved"></i> Scope Guard</div></div>
+        <div class="hint-text" style="margin-bottom:14px;">
+          Hard-blocks any scan against a target that isn't allow-listed below — not just a warning. This is the single most common way hunters accidentally get removed from a bounty program: scanning an out-of-scope asset by mistake. Off by default so it never changes behavior unless you turn it on.
+        </div>
+        <div class="settings-field" style="margin-bottom:14px;">
+          <label class="toggle-row">
+            <input type="checkbox" id="scopeEnabled">
+            <span>Enable Scope Guard</span>
+          </label>
+        </div>
+        <div class="settings-grid">
+          <div class="settings-field">
+            <label>Allow list (in-scope) — one per line, wildcards like *.example.com supported</label>
+            <textarea id="scopeAllow" class="field mono" rows="4" placeholder="example.com&#10;*.example.com&#10;api.example.com"></textarea>
+          </div>
+          <div class="settings-field">
+            <label>Deny list (explicit exclusions) — always wins over allow rules</label>
+            <textarea id="scopeDeny" class="field mono" rows="4" placeholder="billing.example.com&#10;internal.example.com"></textarea>
+          </div>
+        </div>
+        <button class="btn-primary" style="margin-top:12px;" onclick="saveScopeConfig()"><i class="fa-solid fa-floppy-disk"></i>&nbsp; Save Scope</button>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title"><i class="fa-solid fa-key"></i> Credentials &amp; Integrations</div></div>
+        <div class="settings-grid">
+          <div class="settings-field">
+            <label>AI Provider</label>
+            <select id="cfgOllamaProvider" class="field mono">
+              <option value="ollama">Ollama (local, free)</option>
+              <option value="anthropic">Anthropic — Claude</option>
+              <option value="openai">OpenAI — GPT</option>
+              <option value="gemini">Google — Gemini</option>
+              <option value="openrouter">OpenRouter (GPT + Claude + Gemini, one key)</option>
+              <option value="openai_compat">Custom OpenAI-compatible endpoint</option>
+            </select>
+            <div class="hint-text">All providers share the same chat memory — switch anytime and the conversation carries over. Add the matching key under Tokens &amp; Secrets. Ollama is local/free; OpenRouter gives GPT, Claude &amp; Gemini with one key.</div>
+          </div>
+          <div class="settings-field">
+            <label>Ollama Host</label>
+            <input type="text" id="cfgOllamaHost" class="field mono" placeholder="http://localhost:11434">
+          </div>
+          <div class="settings-field">
+            <label>Default Ollama Model</label>
+            <input type="text" id="cfgOllamaModel" class="field mono" placeholder="qwen3.5:2b">
+            <div class="hint-text">Pull it first: <span class="mono">ollama pull qwen3.5:2b</span> — recommended balance of speed and accuracy on ~8GB RAM machines.</div>
+          </div>
+          <div class="settings-field">
+            <label>OpenAI-compatible Base URL</label>
+            <input type="text" id="cfgOpenAIBaseUrl" class="field mono" placeholder="https://api.openai.com/v1">
+          </div>
+          <div class="settings-field">
+            <label>OpenAI-compatible API Key</label>
+            <input type="password" id="cfgOpenAIKey" class="field mono" placeholder="sk-...">
+            <div class="hint-text">Stored locally in backend/config.json. Never logged or sent anywhere except the configured endpoint.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><i class="fa-solid fa-key"></i> Tokens &amp; Secrets</div>
+        </div>
+        <p class="hint" style="margin:0 0 14px 0;">
+          API tokens used by the modules. Stored only in <span class="mono">backend/config.json</span> on this machine —
+          never logged or sent anywhere. Each token is exported to the environment variable(s) its tool reads automatically,
+          and is also usable inside any module command as <span class="mono">{secret:name}</span>.
+        </p>
+        <div id="secretsList" class="secrets-list"><span class="empty-note">// Loading tokens...</span></div>
+        <div class="secret-add">
+          <input type="text" id="newSecretName" class="field mono" placeholder="custom_token_name (letters, digits, _)" style="max-width:280px;">
+          <input type="password" id="newSecretValue" class="field mono" placeholder="value" style="flex:1;">
+          <button class="btn-ghost" onclick="saveSecret(document.getElementById('newSecretName').value, document.getElementById('newSecretValue').value, true)"><i class="fa-solid fa-plus"></i>&nbsp; Add Token</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title"><i class="fa-solid fa-gauge-high"></i> AI Response Tuning</div></div>
+        <div class="settings-grid">
+          <div class="settings-field">
+            <label>Max Reply Length (num_predict tokens)</label>
+            <input type="number" id="cfgNumPredict" class="field mono" min="256" max="16384" step="256">
+            <div class="hint-text">Was hardcoded low before, which cut off real answers mid-way. Raise further for very long PoC scripts; lower if replies feel slow on weak hardware.</div>
+          </div>
+          <div class="settings-field">
+            <label>Context Window (num_ctx tokens)</label>
+            <input type="number" id="cfgNumCtx" class="field mono" min="2048" max="32768" step="1024">
+            <div class="hint-text">How much conversation + scan findings the model can see at once. Higher uses more RAM/VRAM and is slower per reply.</div>
+          </div>
+          <div class="settings-field">
+            <label>Temperature</label>
+            <input type="number" id="cfgTemperature" class="field mono" min="0" max="1.5" step="0.05">
+            <div class="hint-text">Lower (0.2–0.4) = more accurate/deterministic, best for technical answers and exact commands.</div>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <button class="btn-primary" onclick="saveSettings()"><i class="fa-solid fa-floppy-disk"></i>&nbsp; Save Settings</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-veil" id="editModal">
+  <div class="modal">
+    <h3><i class="fa-solid fa-pen" style="color:var(--signal);"></i> Edit Module</h3>
+    <p class="hint">Placeholders: <span class="mono">{target}</span> <span class="mono">{output_dir}</span> <span class="mono">{github_token}</span> <span class="mono">{secret:name}</span> <span class="mono">{seclists}</span> <span class="mono">{fuzzing_templates}</span>. Use <span class="mono">httpx-toolkit</span> for ProjectDiscovery httpx.</p>
+    <div class="field-group">
+      <label>Module Name</label>
+      <input type="text" id="editName" class="field mono">
+    </div>
+    <div class="field-group">
+      <label>Category</label>
+      <input type="text" id="editCat" class="field mono" placeholder="Recon">
+    </div>
+    <div class="field-group">
+      <label>Command</label>
+      <input type="text" id="editCmd" class="field mono">
+    </div>
+    <div class="field-group toggle-row">
+      <input type="checkbox" id="editEnabled" style="accent-color:var(--signal);width:16px;height:16px;">
+      <label style="margin:0;">Module Enabled</label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeEditModal()">Cancel</button>
+      <button class="btn-primary" onclick="submitEdit()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let allTools = [];
+let pollInterval = null;
+let logCount = 0;
+let editingIndex = null;
+let chatHistory = [];
+let agentMode = false;
+
+function toast(msg, ok=true){
+  // Stacking toasts: each call creates its own element inside a fixed
+  // bottom-right container, rather than overwriting one shared node —
+  // so rapid consecutive actions (e.g. bulk-toggling modules) each get
+  // their own visible confirmation instead of the previous one being
+  // silently replaced before anyone reads it.
+  let container = document.getElementById('toastContainer');
+  if(!container){
+    container = document.createElement('div');
+    container.id = 'toastContainer';
+    document.body.appendChild(container);
+  }
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.innerHTML = `<i class="fa-solid ${ok ? 'fa-circle-check' : 'fa-circle-exclamation'}" style="color:${ok?'var(--signal)':'var(--alert)'}"></i> ${msg}`;
+  container.appendChild(t);
+  // Force reflow so the enter transition actually plays.
+  void t.offsetWidth;
+  t.classList.add('show');
+  const remove = () => {
+    t.classList.remove('show');
+    setTimeout(()=>t.remove(), 250);
+  };
+  t._timer = setTimeout(remove, 2600);
+  t.addEventListener('click', () => { clearTimeout(t._timer); remove(); });
+}
+
+function animateNumber(el, target, duration=600){
+  // Smooth count-up for stat panels instead of a value just appearing —
+  // small touch, but makes scan-completion feel more alive.
+  if(!el) return;
+  const start = parseFloat(el.textContent.replace(/[^0-9.\-]/g,'')) || 0;
+  const end = parseFloat(target);
+  if(isNaN(end) || start === end){ el.textContent = target; return; }
+  const startTime = performance.now();
+  el.classList.add('counting');
+  function step(now){
+    const progress = Math.min((now - startTime) / duration, 1);
+    const eased = 1 - Math.pow(1 - progress, 3); // ease-out cubic
+    const current = start + (end - start) * eased;
+    el.textContent = Number.isInteger(end) ? Math.round(current) : current.toFixed(1);
+    if(progress < 1) requestAnimationFrame(step);
+    else el.textContent = target;
+  }
+  requestAnimationFrame(step);
+}
+
+function mdRender(text){
+  try{
+    if(window.marked) return marked.parse(text, {breaks:true});
+  } catch(e){}
+  return escapeHtml(text);
+}
+
+function createStreamRenderer(container){
+  let target = '';
+  let shown = 0;
+  let rafId = null;
+  let finished = false;
+
+  function frame(){
+    const backlog = target.length - shown;
+    if(backlog <= 0){
+      if(finished){
+        container.innerHTML = mdRender(target);
+        rafId = null;
+        return;
+      }
+      rafId = requestAnimationFrame(frame);
+      return;
+    }
+    const step = Math.max(1, Math.min(10, Math.ceil(backlog / 5)));
+    shown = Math.min(target.length, shown + step);
+    container.innerHTML = mdRender(target.slice(0, shown)) + '<span class="stream-cursor"></span>';
+    const log = document.getElementById('chatLog');
+    if(log) log.scrollTop = log.scrollHeight;
+    rafId = requestAnimationFrame(frame);
+  }
+
+  return {
+    push(delta){
+      target += delta;
+      if(!rafId) rafId = requestAnimationFrame(frame);
+    },
+    finish(){
+      finished = true;
+      if(!rafId) rafId = requestAnimationFrame(frame);
+    }
+  };
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function switchView(view){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('view-'+view).classList.add('active');
+  document.querySelector(`.nav-btn[data-view="${view}"]`).classList.add('active');
+  if(view === 'config'){ renderToolsConfig(); renderToolAvailability(); }
+  if(view === 'history'){ fetchScanHistory(); fetchDbHistory(); }
+  if(view === 'settings') loadSettings();
+  if(view === 'assistant'){ loadModels(); loadChangelog(); checkAIHealth(); }
+  if(view === 'chains') loadReports();
+  if(view === 'resources') loadPayloadClasses();
+  if(view === 'workflows'){ loadSchedules(); populateCompareSelectors(); }
+}
+
+window.onload = async function(){
+  try {
+    const r = await fetch('/api/version');
+    const d = await r.json();
+    document.getElementById('buildTag').textContent = d.build || 'build';
+  } catch(e){}
+  const res = await fetch('/api/tools');
+  const data = await res.json();
+  allTools = data.tools || [];
+  renderDashboardTools();
+  fetchScanHistory();
+  fetchDbHistory();
+  checkAIHealth();
+  pollInterval = setInterval(pollStatus, 1200);
+  pollStatus();
+
+  // Keyboard shortcut: "/" to focus the chat input
+  document.addEventListener('keydown', (e) => {
+    if(e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA'){
+      e.preventDefault();
+      switchView('assistant');
+      document.getElementById('chatInput').focus();
+    }
+  });
+};
+
+async function checkAIHealth(){
+  try{
+    const r = await fetch('/api/health');
+    const d = await r.json();
+    const dot = document.getElementById('aiDot');
+    const status = document.getElementById('aiStatus');
+    if(d.ai_reachable){
+      dot.className = 'dot ai-ok';
+      status.textContent = `AI · ${d.models.length} model${d.models.length===1?'':'s'}`;
+    } else {
+      dot.className = 'dot ai-down';
+      status.textContent = 'AI · offline';
+    }
+  } catch(e){
+    document.getElementById('aiStatus').textContent = 'AI · ?';
+  }
+}
+
+function renderDashboardTools(){
+  const c = document.getElementById('activeToolsContainer');
+  if(!allTools.length){ c.innerHTML = '<span class="empty-note">// No modules configured. Add one in Modules.</span>'; return; }
+  const order = []; const groups = {};
+  allTools.forEach((t,i)=>{
+    const cat = t.category || 'Custom';
+    if(!groups[cat]){ groups[cat] = []; order.push(cat); }
+    groups[cat].push(`
+      <label class="module-chip" title="${escapeHtml(t.command)}">
+        <input type="checkbox" id="chk-${i}" value="${escapeHtml(t.name)}" ${t.enabled?'checked':''}>
+        ${escapeHtml(t.name)}
+      </label>`);
+  });
+  c.innerHTML = order.map(cat=>`
+    <div class="cat-group" style="margin-bottom:10px;">
+      <div class="cat-head" style="margin-bottom:6px;">
+        <i class="fa-solid fa-layer-group"></i> ${escapeHtml(cat)}
+        <span class="cat-count" style="cursor:pointer;text-decoration:underline;" onclick="toggleCategory('${escapeHtml(cat)}')">toggle all</span>
+      </div>
+      <div class="module-chip-row">${groups[cat].join('')}</div>
+    </div>`).join('');
+}
+
+function toggleCategory(cat){
+  const names = allTools.filter(t=>(t.category||'Custom')===cat).map(t=>t.name);
+  const boxes = Array.from(document.querySelectorAll('#activeToolsContainer input[type=checkbox]'))
+    .filter(cb=>names.includes(cb.value));
+  const anyOff = boxes.some(cb=>!cb.checked);
+  boxes.forEach(cb=>cb.checked = anyOff);
+}
+
+async function startScan(){
+  const target = document.getElementById('targetInput').value.trim();
+  if(!target){ toast('Enter a target domain first.', false); return; }
+  const selectedTools = Array.from(document.querySelectorAll('#activeToolsContainer input:checked')).map(cb=>cb.value);
+  if(!selectedTools.length){ toast('Select at least one active module.', false); return; }
+
+  const btn = document.getElementById('execBtn');
+  btn.disabled = true;
+
+  const res = await fetch('/api/scan/start', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({target, tools: selectedTools})
+  });
+  const data = await res.json();
+  btn.disabled = false;
+
+  if(res.ok){
+    switchView('dashboard');
+    logCount = 0;
+    document.getElementById('logBox').innerHTML = '<div class="log-dim">[*] Initializing process execution...</div>';
+    document.getElementById('moduleProgressBar').classList.add('indeterminate');
+    pollStatus();
+  } else {
+    toast(data.error || 'Failed to start scan.', false);
+  }
+}
+
+async function stopScan(){
+  await fetch('/api/scan/stop', {method:'POST'});
+  toast('Stop signal sent.');
+}
+
+function colorClass(line){
+  if(line.startsWith('    $')) return 'log-cmd';
+  if(line.includes('[!]')) return 'log-bang';
+  if(line.includes('[-]')) return 'log-minus';
+  if(line.includes('[+]')) return 'log-plus';
+  if(line.trim() === '') return 'log-dim';
+  return 'log-default';
+}
+
+function animateNumber(el, target){
+  const from = parseFloat(el.textContent) || 0;
+  const to = parseFloat(target) || 0;
+  if(from === to){ el.textContent = target; return; }
+  const dur = 400, start = performance.now();
+  function tick(now){
+    const p = Math.min(1, (now-start)/dur);
+    const val = from + (to-from)*p;
+    el.textContent = Number.isInteger(to) ? Math.round(val) : val.toFixed(1);
+    if(p<1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+async function pollStatus(){
+  try{
+    const res = await fetch(`/api/scan/status?since=${logCount}`);
+    const data = await res.json();
+
+    if(data.logs && data.logs.length){
+      const box = document.getElementById('logBox');
+      const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+      data.logs.forEach(l=>{
+        const div = document.createElement('div');
+        div.className = colorClass(l);
+        div.textContent = l;
+        box.appendChild(div);
+      });
+      logCount = data.log_count;
+      if(atBottom) box.scrollTop = box.scrollHeight;
+    }
+
+    document.getElementById('statTarget').textContent = data.target && data.target !== 'None' ? data.target : '—';
+    animateNumber(document.getElementById('statSubs'), data.subdomains ? data.subdomains.length : 0);
+    animateNumber(document.getElementById('statLive'), data.live_hosts ? data.live_hosts.length : 0);
+    animateNumber(document.getElementById('statFindings'), data.findings || 0);
+    animateNumber(document.getElementById('statRisk'), data.risk_score || 0);
+
+    renderPillList('subdomainList', data.subdomains, '// No active targets scanned yet.');
+    renderPillList('liveHostList', data.live_hosts, '// Data will populate after pipeline execution.', true);
+    renderVulnList(data.vulnerabilities);
+    renderChains(data.exploit_chains, data.risk_score);
+
+    const bar = document.getElementById('moduleProgressBar');
+    if(data.status === 'running'){
+      bar.classList.add('indeterminate');
+    } else {
+      bar.classList.remove('indeterminate');
+      bar.style.width = data.status === 'completed' ? '100%' : '0%';
+    }
+
+    const sideDot = document.getElementById('sideDot');
+    const sideStatus = document.getElementById('sideStatus');
+    sideDot.className = 'dot ' + (data.status === 'running' ? 'live' : (data.status === 'completed' ? 'ok' : ''));
+    sideStatus.textContent = (data.current_module ? `RUNNING · ${data.current_module}` : data.status).toUpperCase();
+
+    updateAutopilotUI(data);
+
+    if(data.status !== 'running'){ fetchScanHistory(); fetchDbHistory(); }
+  } catch(e){}
+}
+
+function updateAutopilotUI(data){
+  const live = document.getElementById('apLive');
+  const cur = document.getElementById('apCurrent');
+  const curText = document.getElementById('apCurrentText');
+  const isAP = (data.current_module || '').startsWith('AP:');
+  const running = data.status === 'running';
+  if(live) live.style.display = (running && (isAP || apActive)) ? 'flex' : 'none';
+  if(running && (isAP || apActive)){
+    if(cur) cur.style.display = 'flex';
+    if(curText) curText.textContent = isAP ? data.current_module.slice(3) : (data.current_module || 'Working…');
+  } else if(cur){ cur.style.display = 'none'; }
+  renderHandoff(data.autopilot_handoff || []);
+  if(!running){ apActive = false; const b=document.getElementById('apBtn'); if(b) b.disabled=false; }
+}
+
+function renderHandoff(leads){
+  const box = document.getElementById('apHandoff');
+  if(!box) return;
+  if(!leads.length){ box.style.display='none'; box.innerHTML=''; return; }
+  box.style.display='block';
+  box.innerHTML = `<h4><i class="fa-solid fa-crosshairs" style="color:var(--signal);"></i> Manual-testing handoff — ${leads.length} ranked lead${leads.length>1?'s':''} for Burp / Chrome</h4>` +
+    leads.map(l=>`
+      <div class="lead-row">
+        <span class="lead-prio p${l.priority}">P${l.priority}</span>
+        <div class="lead-body">
+          <div class="lead-url">${escapeHtml(l.url)}</div>
+          <div class="lead-why">${escapeHtml(l.why)}</div>
+        </div>
+        <div class="lead-acts">
+          <button class="icon-btn" title="Open in new tab" onclick="window.open('${encodeURI(l.url)}','_blank')"><i class="fa-solid fa-arrow-up-right-from-square"></i></button>
+          <button class="icon-btn" title="Copy URL" onclick="navigator.clipboard.writeText('${escapeHtml(l.url)}').then(()=>toast('Copied.'))"><i class="fa-solid fa-copy"></i></button>
+        </div>
+      </div>`).join('');
+}
+
+let apActive = false;
+async function startAutopilot(useScope){
+  const target = document.getElementById('apTarget').value.trim();
+  if(!useScope && !target){ toast('Enter a domain, or use "Run in-scope list".', false); return; }
+  const payload = useScope ? {use_scope:true} : {target};
+  const btn = document.getElementById('apBtn');
+  btn.disabled = true;
+  document.getElementById('apHandoff').style.display='none';
+  document.getElementById('logBox').innerHTML = '<div class="log-dim">[*] Autopilot engaging…</div>';
+  logCount = 0;
+  try{
+    const res = await fetch('/api/autopilot/start', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    const data = await res.json();
+    if(!res.ok){ toast(data.error || 'Autopilot could not start.', false); btn.disabled=false; return; }
+    apActive = true;
+    toast(`Autopilot launched on ${data.targets.length} target(s).`);
+    document.getElementById('apLive').style.display='flex';
+    document.getElementById('apCurrent').style.display='flex';
+    pollStatus();
+  }catch(e){ toast('Backend unreachable.', false); btn.disabled=false; }
+}
+
+function renderPillList(elId, items, emptyMsg, live=false){
+  const el = document.getElementById(elId);
+  if(!el) return; // Panel intentionally removed from this view (e.g. Dashboard no longer shows raw lists — see History for full detail).
+  if(!items || !items.length){ el.innerHTML = `<span class="empty-note">${emptyMsg}</span>`; return; }
+  el.innerHTML = items.map(h=>`<span class="pill ${live?'live':''} mono">${escapeHtml(h)}</span>`).join('');
+}
+
+function sevClass(sev){
+  const s = (sev||'INFO').toLowerCase();
+  return ['critical','high','medium','low','info'].includes(s) ? s : 'info';
+}
+
+function renderVulnList(vulns){
+  const el = document.getElementById('vulnList');
+  if(!el) return; // Raw Findings panel removed from Dashboard — see History/Exploit Chains for findings.
+  if(!vulns || !vulns.length){ el.innerHTML = '<span class="empty-note">// No findings yet.</span>'; return; }
+  el.innerHTML = vulns.map(v=>`
+    <div class="vuln-row">
+      <span class="badge ${sevClass(v.severity)}">${escapeHtml(v.severity||'INFO')}</span>
+      <span class="t">${escapeHtml(v.template_id||'')} — ${escapeHtml(v.info||'')}</span>
+    </div>
+  `).join('');
+}
+
+function renderChains(chains, riskScore){
+  const badge = document.getElementById('chainBadge');
+  if(chains && chains.length){ badge.style.display='inline-block'; badge.textContent = chains.length; }
+  else { badge.style.display = 'none'; }
+
+  const ring = document.getElementById('riskRing');
+  const val = document.getElementById('riskRingValue');
+  const pct = Math.min(100, (riskScore||0) * 10);
+  ring.style.setProperty('--pct', pct);
+  val.textContent = (riskScore||0).toFixed ? (riskScore||0).toFixed(1) : riskScore;
+
+  const el = document.getElementById('chainList');
+  if(!chains || !chains.length){ el.innerHTML = '<span class="empty-note">// Run a scan to correlate findings into exploit chains.</span>'; return; }
+  el.innerHTML = chains.map(c => `
+    <div class="chain-card impact-${(c.impact||'').toLowerCase()}">
+      <div class="chain-head">
+        <span class="chain-title">${escapeHtml(c.title)}</span>
+        <span class="badge ${sevClass(c.impact)}">${escapeHtml(c.impact)}</span>
+      </div>
+      <ol class="chain-steps">${c.steps.map(s=>`<li>${escapeHtml(s)}</li>`).join('')}</ol>
+      <div class="chain-remediation"><i class="fa-solid fa-wrench"></i> ${escapeHtml(c.remediation)}</div>
+      <div class="chain-meta">${escapeHtml(c.chain_id)} · ${escapeHtml(c.mitre_technique)}</div>
+    </div>
+  `).join('');
+}
+
+async function fetchScanHistory(){
+  const res = await fetch('/api/history');
+  const data = await res.json();
+  const sel = document.getElementById('scanSelector');
+  const current = sel.value;
+  sel.innerHTML = '<option value="">-- Select Scan Session --</option>' +
+    data.scans.map(s=>`<option value="${s}">${s}</option>`).join('');
+  if(data.scans.includes(current)) sel.value = current;
+}
+
+async function fetchDbHistory(){
+  const res = await fetch('/api/db/scans');
+  const data = await res.json();
+  const el = document.getElementById('dbHistoryList');
+  if(!data.scans || !data.scans.length){ el.innerHTML = '<span class="empty-note">// No completed scans recorded yet.</span>'; return; }
+  el.innerHTML = data.scans.map(s => `
+    <div class="history-card" onclick="loadDbScan(${s.id})">
+      <i class="fa-solid fa-globe" style="color:var(--signal);"></i>
+      <span class="htarget">${escapeHtml(s.target)}</span>
+      <span class="hmeta">${s.subdomains_count} subs · ${s.live_hosts_count} live · ${s.findings_count} findings</span>
+      <span class="badge ${s.risk_score >= 7 ? 'high' : s.risk_score >= 4 ? 'medium' : 'low'}">Risk ${s.risk_score}</span>
+      <span class="hmeta">${escapeHtml(s.timestamp)}</span>
+    </div>
+  `).join('');
+}
+
+async function loadDbScan(id){
+  const res = await fetch(`/api/db/scans/${id}`);
+  const data = await res.json();
+  renderChains(data.data.exploit_chains, data.data.risk_score);
+  renderVulnList(data.data.vulnerabilities);
+  switchView('chains');
+  toast(`Loaded scan #${id} (${data.target}) into Exploit Chains view.`);
+}
+
+async function searchHistory(){
+  const q = document.getElementById('historySearch').value.trim();
+  if(!q){ document.getElementById('searchResults').innerHTML = ''; return; }
+  const r = await fetch('/api/db/search?q=' + encodeURIComponent(q));
+  const d = await r.json();
+  const el = document.getElementById('searchResults');
+  if(!d.results.length){ el.innerHTML = '<span class="empty-note">// No matching scans.</span>'; return; }
+  el.innerHTML = '<div class="hint-text" style="margin-bottom:8px;">Search results:</div>' + d.results.map(s => `
+    <div class="history-card" onclick="loadDbScan(${s.id})">
+      <i class="fa-solid fa-globe" style="color:var(--signal);"></i>
+      <span class="htarget">${escapeHtml(s.target)}</span>
+      <span class="hmeta">${s.subdomains_count} subs · ${s.findings_count} findings</span>
+      <span class="hmeta">${escapeHtml(s.timestamp)}</span>
+    </div>
+  `).join('');
+}
+
+async function loadReports(){
+  const el = document.getElementById('reportsList');
+  el.innerHTML = '<span class="empty-note">// Loading...</span>';
+  const r = await fetch('/api/reports/list');
+  const d = await r.json();
+  if(!d.scans || !d.scans.length){
+    el.innerHTML = '<span class="empty-note">// No completed scans available yet.</span>';
+    return;
+  }
+  el.innerHTML = d.scans.map(s => `
+    <div class="history-card" style="cursor:default;">
+      <i class="fa-solid fa-globe" style="color:var(--signal);"></i>
+      <span class="htarget">${escapeHtml(s.target)}</span>
+      <span class="hmeta">${s.findings_count} findings · risk ${s.risk_score}</span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <a class="quick-chip" href="/api/reports/${s.id}.html" target="_blank"><i class="fa-solid fa-eye"></i> HTML</a>
+        <a class="quick-chip" href="/api/reports/${s.id}.md"><i class="fa-solid fa-file-lines"></i> MD</a>
+        <a class="quick-chip" href="/api/reports/${s.id}.json"><i class="fa-solid fa-code"></i> JSON</a>
+        <a class="quick-chip" href="/api/reports/${s.id}.csv"><i class="fa-solid fa-table"></i> CSV</a>
+      </div>
+      <span class="hmeta">${escapeHtml(s.timestamp)}</span>
+    </div>
+  `).join('');
+}
+
+async function loadScanFiles(){
+  const scanName = document.getElementById('scanSelector').value;
+  const fileSel = document.getElementById('fileSelector');
+  if(!scanName){ fileSel.innerHTML = '<option value="">-- Select File --</option>'; fileSel.disabled = true; return; }
+  const res = await fetch(`/api/history/${encodeURIComponent(scanName)}`);
+  const data = await res.json();
+  fileSel.innerHTML = '<option value="">-- Select File --</option>' +
+    data.files.map(f=>`<option value="${f}">${f}</option>`).join('');
+  fileSel.disabled = false;
+}
+
+async function viewSelectedFile(){
+  const scan = document.getElementById('scanSelector').value;
+  const file = document.getElementById('fileSelector').value;
+  if(!scan || !file) return;
+  const res = await fetch(`/api/history/${encodeURIComponent(scan)}/${encodeURIComponent(file)}`);
+  const data = await res.json();
+  document.getElementById('resultsBox').value = data.content;
+}
+
+function clearResults(){
+  document.getElementById('resultsBox').value = '';
+  document.getElementById('scanSelector').value = '';
+  document.getElementById('fileSelector').innerHTML = '<option value="">-- Select File --</option>';
+  document.getElementById('fileSelector').disabled = true;
+}
+
+function toolRowHtml(t, i){
+  return `
+    <div class="tool-row">
+      <div class="reorder-col">
+        <button class="icon-btn tiny" title="Run earlier" onclick="moveTool(${i},'up')" ${i===0?'disabled':''}><i class="fa-solid fa-chevron-up"></i></button>
+        <span class="order-num" title="Execution order">${i+1}</span>
+        <button class="icon-btn tiny" title="Run later" onclick="moveTool(${i},'down')" ${i===allTools.length-1?'disabled':''}><i class="fa-solid fa-chevron-down"></i></button>
+      </div>
+      <div class="info">
+        <div class="name">${escapeHtml(t.name)} <span class="badge ${t.enabled?'on':'off'}">${t.enabled?'Enabled':'Disabled'}</span></div>
+        <div class="cmd">${escapeHtml(t.command)}</div>
+      </div>
+      <div class="row-actions">
+        <button class="icon-btn" title="Edit module" onclick="openEditModal(${i})"><i class="fa-solid fa-pen"></i></button>
+        <button class="icon-btn" title="Toggle enabled" onclick="toggleTool(${i})"><i class="fa-solid fa-power-off"></i></button>
+        <button class="icon-btn danger" title="Remove module" onclick="removeTool(${i})"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    </div>`;
+}
+
+function renderToolsConfig(){
+  const container = document.getElementById('toolListTable');
+  if(!allTools.length){ container.innerHTML = '<span class="empty-note">// No modules registered yet.</span>'; return; }
+  // Preserve execution order while grouping under category headers.
+  const order = [];
+  const groups = {};
+  allTools.forEach((t,i)=>{
+    const cat = (t.category || 'Custom');
+    if(!groups[cat]){ groups[cat] = []; order.push(cat); }
+    groups[cat].push(toolRowHtml(t, i));
+  });
+  container.innerHTML = order.map(cat=>{
+    const enabledCount = allTools.filter(t=>(t.category||'Custom')===cat && t.enabled).length;
+    return `<div class="cat-group">
+      <div class="cat-head"><i class="fa-solid fa-layer-group"></i> ${escapeHtml(cat)}
+        <span class="cat-count">· ${groups[cat].length} module${groups[cat].length>1?'s':''}, ${enabledCount} enabled</span>
+      </div>
+      ${groups[cat].join('')}
+    </div>`;
+  }).join('');
+}
+
+async function renderToolAvailability(){
+  const container = document.getElementById('toolAvailabilityList');
+  if(!container) return;
+  container.innerHTML = '<span class="empty-note">// Checking installed binaries...</span>';
+  try{
+    const res = await fetch('/api/tools/availability');
+    const data = await res.json();
+    if(!data.ok || !data.tools.length){
+      container.innerHTML = '<span class="empty-note">// No modules registered yet.</span>';
+      return;
+    }
+    const missingCount = data.tools.filter(t=>!t.available).length;
+    const summary = missingCount === 0
+      ? `<div class="avail-summary ok"><i class="fa-solid fa-circle-check"></i> All ${data.tools.length} modules have their binaries installed.</div>`
+      : `<div class="avail-summary warn"><i class="fa-solid fa-triangle-exclamation"></i> ${missingCount} of ${data.tools.length} modules are missing a required binary — see README's "Installing recon tools" section.</div>`;
+    container.innerHTML = summary + data.tools.map(t=>`
+      <div class="avail-row ${t.available ? 'avail-ok' : 'avail-missing'}">
+        <i class="fa-solid ${t.available ? 'fa-circle-check' : 'fa-circle-xmark'}"></i>
+        <span class="avail-name">${escapeHtml(t.name)}</span>
+        ${t.available
+          ? '<span class="avail-tag ok">Ready</span>'
+          : `<span class="avail-tag missing" title="Missing: ${escapeHtml(t.missing.join(', '))}">Missing: ${escapeHtml(t.missing.join(', '))}</span>`}
+      </div>
+    `).join('');
+  }catch(e){
+    container.innerHTML = '<span class="empty-note">// Could not reach the backend to check availability.</span>';
+  }
+}
+
+async function runCveLookup(){
+  const input = document.getElementById('cveKeyword');
+  const keyword = (input.value || '').trim();
+  const container = document.getElementById('cveResults');
+  if(!keyword){ toast('Enter a product or keyword first.', false); return; }
+  container.innerHTML = '<span class="empty-note">// Looking up CVEs (NVD, cached)...</span>';
+  try{
+    const res = await fetch(`/api/threat-intel/cve?keyword=${encodeURIComponent(keyword)}`);
+    const data = await res.json();
+    if(!data.ok){ container.innerHTML = `<span class="empty-note">// ${escapeHtml(data.error || 'Lookup failed.')}</span>`; return; }
+    if(!data.results.length){ container.innerHTML = '<span class="empty-note">// No CVEs found for that keyword.</span>'; return; }
+    container.innerHTML = data.results.map(c=>`
+      <div class="cve-card">
+        <div class="cve-head">
+          <span class="cve-id mono">${escapeHtml(c.id)}</span>
+          ${c.severity ? `<span class="sev-tag ${sevClass(c.severity)}">${escapeHtml(c.severity)}${c.score?` (${c.score})`:''}</span>` : ''}
+        </div>
+        <div class="cve-desc">${escapeHtml(c.description)}</div>
+      </div>
+    `).join('');
+  }catch(e){
+    container.innerHTML = '<span class="empty-note">// Could not reach the backend.</span>';
+  }
+}
+
+// --- Payload Generator (Resources tab) ---
+async function loadPayloadClasses(){
+  const select = document.getElementById('payloadClass');
+  if(!select) return;
+  try{
+    const res = await fetch('/api/payloads');
+    const data = await res.json();
+    if(!data.ok || !data.classes) return;
+    const labels = {
+      xss: 'XSS', sqli: 'SQL Injection', idor: 'IDOR / Auth Bypass',
+      ssrf: 'SSRF', xxe: 'XXE', cmdi: 'Command Injection', jwt: 'JWT Attacks',
+    };
+    select.innerHTML = '<option value="">-- Vulnerability class --</option>' +
+      data.classes.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(labels[c] || c.toUpperCase())}</option>`).join('');
+  }catch(e){}
+}
+
+async function onPayloadClassChange(){
+  const vulnClass = document.getElementById('payloadClass').value;
+  const contextSelect = document.getElementById('payloadContext');
+  const tagContainer = document.getElementById('payloadTagFilters');
+  contextSelect.innerHTML = '<option value="">Any context</option>';
+  tagContainer.innerHTML = '';
+  if(!vulnClass) return;
+  try{
+    const res = await fetch(`/api/payloads?class=${encodeURIComponent(vulnClass)}`);
+    const data = await res.json();
+    if(!data.ok) return;
+    (data.contexts || []).forEach(ctx=>{
+      const opt = document.createElement('option');
+      opt.value = ctx; opt.textContent = ctx;
+      contextSelect.appendChild(opt);
+    });
+    tagContainer.innerHTML = (data.tags || []).map(tag => `
+      <label class="tag-filter-chip">
+        <input type="checkbox" value="${escapeHtml(tag)}" class="payload-exclude-tag">
+        <span>exclude: ${escapeHtml(tag)}</span>
+      </label>
+    `).join('');
+  }catch(e){}
+}
+
+async function runPayloadGenerator(){
+  const vulnClass = document.getElementById('payloadClass').value;
+  const context = document.getElementById('payloadContext').value;
+  const container = document.getElementById('payloadResults');
+  if(!vulnClass){ toast('Pick a vulnerability class first.', false); return; }
+  const excludeTags = Array.from(document.querySelectorAll('.payload-exclude-tag:checked')).map(el=>el.value);
+  container.innerHTML = '<span class="empty-note">// Generating...</span>';
+  try{
+    const params = new URLSearchParams({ class: vulnClass });
+    if(context) params.append('context', context);
+    excludeTags.forEach(t=>params.append('exclude_tag', t));
+    const res = await fetch(`/api/payloads?${params.toString()}`);
+    const data = await res.json();
+    if(!data.ok){ container.innerHTML = `<span class="empty-note">// ${escapeHtml(data.error || 'Generation failed.')}</span>`; return; }
+    if(!data.results.length){ container.innerHTML = '<span class="empty-note">// No payloads match these filters.</span>'; return; }
+    container.innerHTML = data.results.map(p=>`
+      <div class="payload-card">
+        <div class="payload-head">
+          <code class="payload-code mono">${escapeHtml(p.payload)}</code>
+          <button class="icon-btn" title="Copy" onclick="copyToClipboard(this, ${JSON.stringify(p.payload)})"><i class="fa-solid fa-copy"></i></button>
+        </div>
+        <div class="payload-meta">
+          <span class="payload-context-tag">${escapeHtml(p.context)}</span>
+          ${p.tags.map(t=>`<span class="payload-tag">${escapeHtml(t)}</span>`).join('')}
+        </div>
+        <div class="payload-note">${escapeHtml(p.note)}</div>
+      </div>
+    `).join('');
+  }catch(e){
+    container.innerHTML = '<span class="empty-note">// Could not reach the backend.</span>';
+  }
+}
+
+function copyToClipboard(btn, text){
+  navigator.clipboard.writeText(text).then(()=>{
+    toast('Copied to clipboard.');
+  }).catch(()=>{
+    toast('Could not copy — select and copy manually.', false);
+  });
+}
+
+// --- Quick Command Runner (Dashboard tab) ---
+let termLogCount = 0;
+let termPolling = false;
+
+async function runTerminalCommand(){
+  const input = document.getElementById('termCommand');
+  const cmd = (input.value || '').trim();
+  if(!cmd){ toast('Enter a command first.', false); return; }
+  const box = document.getElementById('termLogBox');
+  box.innerHTML = '';
+  termLogCount = 0;
+  try{
+    const res = await fetch('/api/terminal/run', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({command: cmd}),
+    });
+    const data = await res.json();
+    if(!data.ok){ toast(data.error || 'Could not start command.', false); return; }
+    document.getElementById('termRunBtn').disabled = true;
+    document.getElementById('termStopBtn').style.display = 'inline-flex';
+    if(!termPolling){ termPolling = true; pollTerminalStatus(); }
+  }catch(e){
+    toast('Could not reach the backend.', false);
+  }
+}
+
+async function stopTerminalCommand(){
+  try{
+    await fetch('/api/terminal/stop', {method: 'POST'});
+  }catch(e){}
+}
+
+async function pollTerminalStatus(){
+  try{
+    const res = await fetch(`/api/terminal/status?since=${termLogCount}`);
+    const data = await res.json();
+    if(data.logs && data.logs.length){
+      const box = document.getElementById('termLogBox');
+      const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+      data.logs.forEach(l=>{
+        const div = document.createElement('div');
+        div.className = colorClass(l);
+        div.textContent = l;
+        box.appendChild(div);
+      });
+      termLogCount = data.log_count;
+      if(atBottom) box.scrollTop = box.scrollHeight;
+    }
+    if(!data.running){
+      document.getElementById('termRunBtn').disabled = false;
+      document.getElementById('termStopBtn').style.display = 'none';
+      termPolling = false;
+      return;
+    }
+  }catch(e){
+    // Backend hiccup mid-poll — keep trying rather than silently giving up.
+  }
+  if(termPolling) setTimeout(pollTerminalStatus, 800);
+}
+
+// Modules always run one at a time, strictly in this list order, each as
+// its own independent command — nothing here auto-chains tools together.
+// If you want tool B to consume a file tool A wrote (e.g. httprobe reading
+// subfinder's output), put A above B and reference the file yourself in
+// B's command (e.g. {output_dir}/subfinder.txt) — that's the "manual
+// chaining" this reorder control is for.
+async function moveTool(i, direction){
+  const j = direction === 'up' ? i - 1 : i + 1;
+  if(j < 0 || j >= allTools.length) return;
+  [allTools[i], allTools[j]] = [allTools[j], allTools[i]];
+  renderToolsConfig(); renderDashboardTools();
+  await saveToolsToBackend(true);
+}
+
+function toggleTool(i){ allTools[i].enabled = !allTools[i].enabled; renderToolsConfig(); renderDashboardTools(); saveToolsToBackend(true); }
+
+function openEditModal(i){
+  editingIndex = i;
+  document.getElementById('editName').value = allTools[i].name;
+  document.getElementById('editCat').value = allTools[i].category || 'Custom';
+  document.getElementById('editCmd').value = allTools[i].command;
+  document.getElementById('editEnabled').checked = !!allTools[i].enabled;
+  document.getElementById('editModal').classList.add('active');
+}
+function closeEditModal(){ document.getElementById('editModal').classList.remove('active'); editingIndex = null; }
+
+async function submitEdit(){
+  if(editingIndex === null) return;
+  const name = document.getElementById('editName').value.trim();
+  const command = document.getElementById('editCmd').value.trim();
+  const category = document.getElementById('editCat').value.trim() || 'Custom';
+  const enabled = document.getElementById('editEnabled').checked;
+  if(!name || !command){ toast('Name and command are required.', false); return; }
+  const res = await fetch(`/api/tools/${editingIndex}`, {
+    method:'PUT', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({name, command, enabled, category})
+  });
+  if(res.ok){
+    allTools[editingIndex] = {name, command, enabled, category};
+    renderToolsConfig(); renderDashboardTools();
+    closeEditModal();
+    toast('Module updated.');
+  } else {
+    const data = await res.json();
+    toast(data.error || 'Failed to update module.', false);
+  }
+}
+
+async function addNewTool(){
+  const name = document.getElementById('newToolName').value.trim();
+  const cmd = document.getElementById('newToolCmd').value.trim();
+  const category = document.getElementById('newToolCat').value.trim() || 'Custom';
+  if(!name || !cmd){ toast('Name and command are required.', false); return; }
+  allTools.push({name, command: cmd, enabled: true, category});
+  document.getElementById('newToolName').value = '';
+  document.getElementById('newToolCat').value = '';
+  document.getElementById('newToolCmd').value = '';
+  renderToolsConfig(); renderDashboardTools();
+  await saveToolsToBackend(true);
+  toast('Module added and saved — ready to run.');
+}
+
+async function removeTool(i){
+  const res = await fetch(`/api/tools/${i}`, {method:'DELETE'});
+  if(res.ok){
+    allTools.splice(i,1);
+    renderToolsConfig(); renderDashboardTools();
+    toast('Module removed.');
+  }
+}
+
+async function saveToolsToBackend(silent){
+  await fetch('/api/tools', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({tools: allTools})});
+  if(!silent) toast('Configuration committed to disk.');
+}
+
+async function loadSettings(){
+  const res = await fetch('/api/settings');
+  const cfg = await res.json();
+  document.getElementById('cfgOllamaProvider').value = cfg.ollama_provider || 'ollama';
+  document.getElementById('cfgOllamaHost').value = cfg.ollama_host || '';
+  document.getElementById('cfgOllamaModel').value = cfg.ollama_model || '';
+  document.getElementById('cfgOpenAIBaseUrl').value = cfg.openai_base_url || '';
+  document.getElementById('cfgNumPredict').value = cfg.ollama_num_predict || 4096;
+  document.getElementById('cfgNumCtx').value = cfg.ollama_num_ctx || 8192;
+  document.getElementById('cfgTemperature').value = cfg.ollama_temperature ?? 0.4;
+  const keyField = document.getElementById('cfgOpenAIKey');
+  keyField.value = '';
+  keyField.placeholder = cfg.openai_api_key_set ? cfg.openai_api_key + ' (enter new value to replace)' : 'sk-...';
+  loadScopeConfig();
+  loadSecrets();
+}
+
+async function loadSecrets(){
+  const box = document.getElementById('secretsList');
+  if(!box) return;
+  try{
+    const res = await fetch('/api/secrets');
+    const data = await res.json();
+    if(!data.ok){ box.innerHTML = '<span class="empty-note">// Could not load tokens.</span>'; return; }
+    box.innerHTML = data.secrets.map(s=>`
+      <div class="secret-row">
+        <div class="s-meta">
+          <div class="s-name">${escapeHtml(s.label)}
+            <span class="secret-pill ${s.set?'set':'unset'}">${s.set?'Set':'Not set'}</span>
+            ${s.known?'':'<i class="fa-solid fa-trash icon-btn danger" title="Remove token" style="cursor:pointer;font-size:11px;" onclick="deleteSecret(\''+escapeHtml(s.name)+'\')"></i>'}
+          </div>
+          <div class="s-hint" title="${escapeHtml(s.hint)}">${escapeHtml(s.hint)} · env: ${escapeHtml((s.env||[]).join(', '))} · {secret:${escapeHtml(s.name)}}</div>
+        </div>
+        ${s.set?`<span class="s-val">${escapeHtml(s.masked)}</span>`:''}
+        <input type="password" class="field mono" id="secret_${escapeHtml(s.name)}" placeholder="${s.set?'replace…':escapeHtml(s.placeholder||'value')}">
+        <button class="btn-ghost tiny" onclick="saveSecret('${escapeHtml(s.name)}', document.getElementById('secret_${escapeHtml(s.name)}').value)"><i class="fa-solid fa-floppy-disk"></i></button>
+      </div>`).join('');
+  }catch(e){ box.innerHTML = '<span class="empty-note">// Backend unreachable.</span>'; }
+}
+
+async function saveSecret(name, value, isNew){
+  name = (name||'').trim(); value = (value||'');
+  if(!name){ toast('Enter a token name.', false); return; }
+  if(!value){ toast('Enter a value to save.', false); return; }
+  const res = await fetch('/api/secrets', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name, value})});
+  const data = await res.json();
+  if(res.ok){
+    toast('Token "'+name+'" saved.');
+    if(isNew){ document.getElementById('newSecretName').value=''; document.getElementById('newSecretValue').value=''; }
+    loadSecrets();
+  } else { toast(data.error || 'Failed to save token.', false); }
+}
+
+async function deleteSecret(name){
+  if(!confirm('Remove token "'+name+'"?')) return;
+  await fetch('/api/secrets/'+encodeURIComponent(name), {method:'DELETE'});
+  toast('Token "'+name+'" removed.');
+  loadSecrets();
+}
+
+async function loadScopeConfig(){
+  try{
+    const res = await fetch('/api/scope');
+    const data = await res.json();
+    if(!data.ok) return;
+    document.getElementById('scopeEnabled').checked = !!data.scope.enabled;
+    document.getElementById('scopeAllow').value = (data.scope.allow || []).join('\n');
+    document.getElementById('scopeDeny').value = (data.scope.deny || []).join('\n');
+  }catch(e){}
+}
+
+async function saveScopeConfig(){
+  const enabled = document.getElementById('scopeEnabled').checked;
+  const allow = document.getElementById('scopeAllow').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  const deny = document.getElementById('scopeDeny').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  if(enabled && allow.length === 0){
+    toast('Enabling Scope Guard with an empty allow list will block ALL scans. Add at least one target first.', false);
+    return;
+  }
+  try{
+    const res = await fetch('/api/scope', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({enabled, allow, deny}),
+    });
+    const data = await res.json();
+    if(data.ok) toast('Scope Guard settings saved.');
+    else toast(data.error || 'Failed to save scope.', false);
+  }catch(e){
+    toast('Could not reach the backend.', false);
+  }
+}
+
+async function saveSettings(){
+  const payload = {
+    ollama_provider: document.getElementById('cfgOllamaProvider').value,
+    ollama_host: document.getElementById('cfgOllamaHost').value.trim(),
+    ollama_model: document.getElementById('cfgOllamaModel').value.trim(),
+    openai_base_url: document.getElementById('cfgOpenAIBaseUrl').value.trim(),
+    ollama_num_predict: parseInt(document.getElementById('cfgNumPredict').value, 10) || 4096,
+    ollama_num_ctx: parseInt(document.getElementById('cfgNumCtx').value, 10) || 8192,
+    ollama_temperature: parseFloat(document.getElementById('cfgTemperature').value),
+  };
+  const key = document.getElementById('cfgOpenAIKey').value.trim();
+  if(key) payload.openai_api_key = key;
+  await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+  toast('Settings saved.');
+  loadSettings();
+  checkAIHealth();
+}
+
+async function loadModels(){
+  const sel = document.getElementById('modelSelector');
+  sel.innerHTML = '<option>Loading...</option>';
+  const res = await fetch('/api/ai/models');
+  const data = await res.json();
+  let cfg = {};
+  try{ cfg = await (await fetch('/api/settings')).json(); }catch(e){}
+  const prov = document.getElementById('providerSelector');
+  if(prov && cfg.ollama_provider) prov.value = cfg.ollama_provider;
+  const mf = document.getElementById('modelField');
+  if(mf && cfg.ollama_model) mf.value = cfg.ollama_model;
+  if(data.ok){
+    sel.innerHTML = '<option value="">— pick model —</option>' +
+      (data.models.map(m=>`<option value="${m}">${m}</option>`).join('') || '');
+    if(cfg.ollama_model && data.models.includes(cfg.ollama_model)) sel.value = cfg.ollama_model;
+  } else {
+    sel.innerHTML = '<option value="">(list unavailable — type model name)</option>';
+  }
+}
+
+async function switchProvider(){
+  const provider = document.getElementById('providerSelector').value;
+  const model = (document.getElementById('modelField').value || '').trim();
+  const payload = {ollama_provider: provider};
+  if(model) payload.ollama_model = model;
+  await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+  toast(`Provider → ${provider}${model ? ' · '+model : ''} (chat memory kept)`);
+  loadModels();
+  checkAIHealth();
+}
+
+function appendChatMsg(role, content){
+  const log = document.getElementById('chatLog');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  if(role === 'assistant'){
+    div.innerHTML = mdRender(content);
+  } else {
+    div.textContent = content;
+  }
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  return div;
+}
+
+function showTyping(){
+  const log = document.getElementById('chatLog');
+  const div = document.createElement('div');
+  div.className = 'typing';
+  div.id = 'typingIndicator';
+  div.innerHTML = '<span></span><span></span><span></span>';
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+function hideTyping(){ const t = document.getElementById('typingIndicator'); if(t) t.remove(); }
+
+function toggleAgentMode(){
+  agentMode = !agentMode;
+  document.getElementById('quickActionsNormal').style.display = agentMode ? 'none' : 'flex';
+  document.getElementById('quickActionsAgent').style.display = agentMode ? 'flex' : 'none';
+  document.getElementById('chatInput').placeholder = agentMode
+    ? "e.g. 'change the accent to purple' or 'add a Nikto module' or 'rename Dashboard to Home'"
+    : "Talk to AIR in plain English...";
+  const chip = document.getElementById('agentModeChip');
+  const txt = document.getElementById('agentModeText');
+  if(agentMode){
+    chip.innerHTML = '<i class="fa-solid fa-toggle-on"></i> <span>Agent mode: ON</span>';
+    chip.style.color = 'var(--signal)';
+    txt.textContent = 'Agent mode: ON';
+  } else {
+    chip.innerHTML = '<i class="fa-solid fa-toggle-off"></i> <span>Agent mode: OFF</span>';
+    chip.style.color = '';
+    txt.textContent = 'Agent mode: OFF';
+  }
+}
+
+function clearChat(){
+  chatHistory = [];
+  document.getElementById('chatLog').innerHTML = '<div class="msg assistant">Cleared. What would you like to do?</div>';
+  fetch('/api/ai/clear', {method:'POST'});
+}
+
+async function sendChat(){
+  const input = document.getElementById('chatInput');
+  const message = input.value.trim();
+  if(!message) return;
+  input.value = '';
+  appendChatMsg('user', message);
+
+  if(agentMode){
+    await sendJarvisMessage(message);
+    return;
+  }
+
+  chatHistory.push({role:'user', content: message});
+  showTyping();
+
+  let assistantDiv = null;
+  let renderer = null;
+  let fullText = '';
+
+  try{
+    const res = await fetch('/api/ai/chat/stream', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({message, history: chatHistory})
+    });
+
+    if(!res.ok || !res.body){
+      hideTyping();
+      appendChatMsg('error', 'Could not reach the backend for a streamed response.');
+      return;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+
+    while(true){
+      const {value, done} = await reader.read();
+      if(done) break;
+      buf += decoder.decode(value, {stream:true});
+      const lines = buf.split('\n');
+      buf = lines.pop();
+
+      for(const line of lines){
+        if(!line.trim()) continue;
+        let chunk;
+        try{ chunk = JSON.parse(line); } catch(e){ continue; }
+
+        if(!chunk.ok){
+          hideTyping();
+          if(assistantDiv) assistantDiv.remove();
+          appendChatMsg('error', chunk.error || 'Something went wrong talking to Ollama.');
+          return;
+        }
+        if(chunk.delta){
+          if(!assistantDiv){
+            hideTyping();
+            assistantDiv = appendChatMsg('assistant', '');
+            renderer = createStreamRenderer(assistantDiv);
+          }
+          fullText += chunk.delta;
+          renderer.push(chunk.delta);
+          const log = document.getElementById('chatLog');
+          log.scrollTop = log.scrollHeight;
+        }
+        if(chunk.done){
+          if(renderer) renderer.finish();
+          chatHistory.push({role:'assistant', content: fullText});
+        }
+      }
+    }
+
+    hideTyping();
+    if(!assistantDiv){
+      appendChatMsg('error', 'No response received from the model.');
+    }
+  } catch(e){
+    hideTyping();
+    if(assistantDiv) assistantDiv.remove();
+    appendChatMsg('error', 'Network error reaching the backend.');
+  }
+}
+
+function sendQuickPrompt(text){
+  document.getElementById('chatInput').value = text;
+  sendChat();
+}
+
+// ---- Jarvis (agent mode) ----
+async function sendJarvisMessage(message){
+  showTyping();
+
+  let assistantDiv = null;
+  let renderer = null;
+  let fullText = '';
+  let parsedAction = null;
+
+  try{
+    const res = await fetch('/api/jarvis/propose/stream', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({message})
+    });
+
+    if(!res.ok || !res.body){
+      hideTyping();
+      appendChatMsg('error', 'Could not reach the backend.');
+      return;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+
+    while(true){
+      const {value, done} = await reader.read();
+      if(done) break;
+      buf += decoder.decode(value, {stream:true});
+      const lines = buf.split('\n');
+      buf = lines.pop();
+
+      for(const line of lines){
+        if(!line.trim()) continue;
+        let chunk;
+        try{ chunk = JSON.parse(line); } catch(e){ continue; }
+
+        if(!chunk.ok){
+          hideTyping();
+          if(assistantDiv) assistantDiv.remove();
+          appendChatMsg('error', chunk.error || 'Something went wrong.');
+          return;
+        }
+        if(chunk.delta){
+          fullText += chunk.delta;
+          if(!assistantDiv){
+            hideTyping();
+            assistantDiv = appendChatMsg('assistant', '');
+            renderer = createStreamRenderer(assistantDiv);
+          }
+          renderer.push(chunk.delta);
+        }
+        if(chunk.final){
+          if(renderer) renderer.finish();
+          parsedAction = chunk.action;
+        }
+      }
+    }
+
+    hideTyping();
+
+    if(!parsedAction){
+      appendChatMsg('error', 'No response received from the model.');
+      return;
+    }
+
+    if(parsedAction.action === 'none'){
+      // Conversational reply — just show it
+      if(assistantDiv){
+        // Already shown streaming, replace with rendered markdown
+        assistantDiv.innerHTML = mdRender(parsedAction.reply || '');
+      } else {
+        appendChatMsg('assistant', parsedAction.reply || '(empty)');
+      }
+      return;
+    }
+
+    // Render the action card
+    renderActionCard(parsedAction, parsedAction.description);
+  } catch(e){
+    hideTyping();
+    if(assistantDiv) assistantDiv.remove();
+    appendChatMsg('error', 'Network error: ' + e.message);
+  }
+}
+
+function actionDetailText(action){
+  if(action.action === 'set_css_var') return `${action.var}  →  ${action.value}`;
+  if(action.action === 'set_accent') return `accent palette  →  ${action.value}`;
+  if(action.action === 'set_bg_dark') return `background  →  ${action.value}`;
+  if(action.action === 'rename_tab') return `tab "${action.id}"  →  "${action.label}"`;
+  if(action.action === 'set_brand') return `brand  →  "${action.name}" / "${action.subtitle}"`;
+  if(action.action === 'add_tool') return `+ ${action.name}\n${action.command}`;
+  if(action.action === 'update_tool') return `#${action.index} ${action.name}\n${action.command}`;
+  if(action.action === 'delete_tool') return `remove module #${action.index}`;
+  if(action.action === 'enable_tool') return `${action.enabled?'Enable':'Disable'} module #${action.index}`;
+  if(action.action === 'toggle_tool') return `${action.enabled?'Enable':'Disable'} module "${action.name}"`;
+  if(action.action === 'bulk_toggle_tools') return `${action.enabled?'Enable':'Disable'} ALL modules`;
+  if(action.action === 'run_scan') return `start scan on ${action.target}`;
+  if(action.action === 'stop_scan') return 'stop running scan';
+  if(action.action === 'export_report') return `export #${action.scan_id} as ${(action.format||'').toUpperCase()}`;
+  if(action.action === 'compare_scans') return `compare #${action.scan_id_a} vs #${action.scan_id_b}`;
+  if(action.action === 'schedule_scan') return `schedule ${action.target} every ${action.interval_hours}h`;
+  if(action.action === 'cancel_schedule') return `cancel schedule #${action.schedule_id}`;
+  if(action.action === 'update_setting') return `${action.key}  →  ${action.value}`;
+  if(action.action === 'set_model') return `model  →  ${action.model}`;
+  return JSON.stringify(action, null, 2);
+}
+
+function renderActionCard(action, preview){
+  const log = document.getElementById('chatLog');
+  const card = document.createElement('div');
+  card.className = 'action-card';
+  card.innerHTML = `
+    <div class="ac-head"><i class="fa-solid fa-wand-magic-sparkles"></i> Proposed Change</div>
+    <div class="ac-preview">${escapeHtml(preview || action.description || action.action)}</div>
+    <div class="ac-detail">${escapeHtml(actionDetailText(action))}</div>
+    <div class="ac-buttons">
+      <button class="ac-discard"><i class="fa-solid fa-xmark"></i> Discard</button>
+      <button class="ac-apply"><i class="fa-solid fa-check"></i> Apply</button>
+    </div>
+  `;
+  log.appendChild(card);
+  log.scrollTop = log.scrollHeight;
+
+  card.querySelector('.ac-discard').onclick = () => {
+    card.querySelector('.ac-buttons').outerHTML = '<div class="ac-status discarded"><i class="fa-solid fa-ban"></i> Discarded</div>';
+    card.classList.add('resolved');
+  };
+
+  card.querySelector('.ac-apply').onclick = async () => {
+    const btns = card.querySelectorAll('.ac-buttons button');
+    btns.forEach(b => b.disabled = true);
+    try{
+      const res = await fetch('/api/jarvis/apply', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({action})
+      });
+      const data = await res.json();
+      if(!data.ok){
+        toast(data.error || 'Failed to apply change.', false);
+        btns.forEach(b => b.disabled = false);
+        return;
+      }
+      card.querySelector('.ac-buttons').outerHTML = '<div class="ac-status applied"><i class="fa-solid fa-check-circle"></i> Applied</div>';
+      card.classList.add('resolved');
+
+      // Apply visual changes immediately
+      await applyLocalVisualChange(action);
+      toast('Change applied — and saved to disk.');
+      loadChangelog();
+    } catch(e){
+      toast('Network error applying change.', false);
+      btns.forEach(b => b.disabled = false);
+    }
+  };
+}
+
+async function applyLocalVisualChange(action){
+  if(action.action === 'set_css_var'){
+    document.documentElement.style.setProperty(action.var, action.value);
+  } else if(action.action === 'set_accent'){
+    // Re-apply across the accent vars
+    const v = action.value;
+    ['--signal','--signal-dim','--amber','--alert','--critical'].forEach(x =>
+      document.documentElement.style.setProperty(x, v));
+  } else if(action.action === 'set_bg_dark'){
+    document.documentElement.style.setProperty('--void', action.value);
+    document.documentElement.style.setProperty('--panel', action.value);
+    document.documentElement.style.setProperty('--panel-raised', action.value);
+  } else if(action.action === 'rename_tab'){
+    const btn = document.querySelector(`.nav-btn[data-view="${action.id}"] span`);
+    if(btn) btn.textContent = action.label;
+  } else if(action.action === 'set_brand'){
+    if(action.name) document.getElementById('brandTitle').textContent = action.name;
+    if(action.subtitle) document.getElementById('brandSubtitle').textContent = action.subtitle;
+  } else if(['add_tool','update_tool','delete_tool','enable_tool','toggle_tool','bulk_toggle_tools'].includes(action.action)){
+    const toolsRes = await fetch('/api/tools');
+    const toolsData = await toolsRes.json();
+    allTools = toolsData.tools || [];
+    renderDashboardTools();
+    if(document.getElementById('view-config').classList.contains('active')) renderToolsConfig();
+  } else if(action.action === 'update_setting' || action.action === 'set_model'){
+    checkAIHealth();
+  } else if(action.action === 'schedule_scan'){
+    loadSchedules();
+  } else if(action.action === 'run_scan'){
+    // The run_scan action runs immediately on the server — nothing to do client-side.
+  }
+}
+
+async function loadChangelog(){
+  const res = await fetch('/api/jarvis/changelog');
+  const data = await res.json();
+  const el = document.getElementById('changelogList');
+  if(!data.changes || !data.changes.length){
+    el.innerHTML = '<span class="empty-note">// No agent changes applied yet.</span>';
+    return;
+  }
+  el.innerHTML = data.changes.map(c => `
+    <div class="changelog-card ${c.reverted ? 'is-reverted' : ''}" data-id="${c.id}">
+      <i class="fa-solid ${iconForAction(c.action_type)}" style="color:var(--signal);"></i>
+      <span class="cl-desc">${escapeHtml(c.description)}</span>
+      <span class="cl-meta">${escapeHtml(c.timestamp)}</span>
+      ${c.reverted
+        ? '<span class="cl-reverted-badge">Reverted</span>'
+        : `<button class="cl-revert" onclick="revertChange('${c.id}')"><i class="fa-solid fa-rotate-left"></i> Revert</button>`
+      }
+    </div>
+  `).join('');
+}
+
+function iconForAction(a){
+  if(a === 'set_css_var' || a === 'set_accent' || a === 'set_bg_dark') return 'fa-palette';
+  if(a === 'rename_tab' || a === 'set_brand') return 'fa-heading';
+  if(a && a.startsWith('add_tool')) return 'fa-boxes-stacked';
+  if(a && (a.startsWith('update_tool') || a.startsWith('enable_tool'))) return 'fa-pen-to-square';
+  if(a === 'delete_tool') return 'fa-trash';
+  if(a && a.startsWith('schedule')) return 'fa-bolt';
+  if(a && a.startsWith('update_setting')) return 'fa-gear';
+  return 'fa-wand-magic-sparkles';
+}
+
+async function revertChange(id){
+  const res = await fetch(`/api/jarvis/revert/${id}`, {method:'POST'});
+  const data = await res.json();
+  if(data.ok){
+    toast('Change reverted — page reload to refresh visuals.');
+    loadChangelog();
+    // Force a hard reload of index.html so reverted CSS / HTML changes show.
+    setTimeout(() => location.reload(), 800);
+  } else {
+    toast(data.error || 'Failed to revert.', false);
+  }
+}
+
+// ---- Schedules ----
+async function loadSchedules(){
+  const r = await fetch('/api/schedules');
+  const d = await r.json();
+  const el = document.getElementById('schedulesList');
+  if(!d.schedules || !d.schedules.length){
+    el.innerHTML = '<span class="empty-note">// No scheduled scans yet.</span>';
+    return;
+  }
+  el.innerHTML = d.schedules.map(s => `
+    <div class="changelog-card">
+      <i class="fa-solid fa-bolt" style="color:var(--signal);"></i>
+      <span class="cl-desc">${escapeHtml(s.target)} every ${s.interval_hours}h</span>
+      <span class="cl-meta">Next: ${escapeHtml(s.next_run_at || 'pending')}</span>
+      <button class="cl-revert" onclick="cancelSchedule(${s.id})"><i class="fa-solid fa-xmark"></i> Cancel</button>
+    </div>
+  `).join('');
+}
+
+async function createSchedule(){
+  const target = document.getElementById('schedTarget').value.trim();
+  const interval = parseFloat(document.getElementById('schedInterval').value);
+  if(!target || !interval){ toast('Target and interval are required.', false); return; }
+  const r = await fetch('/api/schedules', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({target, interval_hours: interval, tools: []})
+  });
+  const d = await r.json();
+  if(d.ok){
+    document.getElementById('schedTarget').value = '';
+    document.getElementById('schedInterval').value = '';
+    toast(`Scheduled ${target} every ${interval}h.`);
+    loadSchedules();
+  } else {
+    toast(d.error || 'Failed to schedule.', false);
+  }
+}
+
+async function cancelSchedule(id){
+  const r = await fetch(`/api/schedules/${id}`, {method:'DELETE'});
+  if(r.ok){ toast('Schedule cancelled.'); loadSchedules(); }
+}
+
+// ---- Compare scans ----
+async function populateCompareSelectors(){
+  const r = await fetch('/api/db/scans');
+  const d = await r.json();
+  if(!d.scans) return;
+  const opts = d.scans.map(s => `<option value="${s.id}">#${s.id} — ${escapeHtml(s.target)} — ${s.timestamp}</option>`).join('');
+  document.getElementById('compareA').innerHTML = '<option value="">Scan A</option>' + opts;
+  document.getElementById('compareB').innerHTML = '<option value="">Scan B</option>' + opts;
+}
+
+async function compareScans(){
+  const a = document.getElementById('compareA').value;
+  const b = document.getElementById('compareB').value;
+  if(!a || !b){ toast('Pick two scans to compare.', false); return; }
+  const r = await fetch('/api/db/scans/compare', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({scan_id_a: parseInt(a), scan_id_b: parseInt(b)})
+  });
+  const d = await r.json();
+  if(d.error){ toast(d.error, false); return; }
+  const el = document.getElementById('compareResult');
+  el.innerHTML = `
+    <div class="compare-grid" style="margin-top:14px;">
+      <div class="compare-col">
+        <div class="hint-text">Scan A</div>
+        <div style="font-weight:700;">${escapeHtml(d.scan_a.target)} <span class="badge low">#${d.scan_a.id}</span></div>
+        <div class="compare-stat">Risk ${d.scan_a.risk_score}</div>
+      </div>
+      <div class="compare-arrow"><i class="fa-solid fa-arrow-right-arrow-left"></i></div>
+      <div class="compare-col">
+        <div class="hint-text">Scan B</div>
+        <div style="font-weight:700;">${escapeHtml(d.scan_b.target)} <span class="badge low">#${d.scan_b.id}</span></div>
+        <div class="compare-stat">Risk ${d.scan_b.risk_score}</div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:14px;">
+      <div class="panel-head"><div class="panel-title"><i class="fa-solid fa-arrow-up"></i> Added in B (${d.added_findings.length})</div></div>
+      ${d.added_findings.length ? d.added_findings.map(v => `<div class="vuln-row"><span class="badge ${sevClass(v.severity)}">${escapeHtml(v.severity)}</span><span class="t">${escapeHtml(v.template_id)} — ${escapeHtml(v.info || '')}</span></div>`).join('') : '<span class="empty-note">// None</span>'}
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title"><i class="fa-solid fa-arrow-down"></i> Removed in B (${d.removed_findings.length})</div></div>
+      ${d.removed_findings.length ? d.removed_findings.map(v => `<div class="vuln-row"><span class="badge ${sevClass(v.severity)}">${escapeHtml(v.severity)}</span><span class="t">${escapeHtml(v.template_id)} — ${escapeHtml(v.info || '')}</span></div>`).join('') : '<span class="empty-note">// None</span>'}
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div class="panel-title"><i class="fa-solid fa-gauge"></i> Risk Delta: <span style="color:${d.risk_delta > 0 ? 'var(--critical)' : d.risk_delta < 0 ? 'var(--signal)' : 'var(--text-dim)'};">${d.risk_delta > 0 ? '+' : ''}${d.risk_delta}</span></div></div>
+    </div>
+  `;
+}
+</script>
+</body>
+</html>

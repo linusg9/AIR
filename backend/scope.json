@@ -1,0 +1,13 @@
+{
+    "enabled": false,
+    "allow": [
+        "https://app.kontent.ai",
+        "web",
+        "https://kontent.ai/",
+        "https://manage.kontent.ai/v2",
+        "api",
+        "https://deliver.kontent.ai",
+        "https://graphql.kontent.ai"
+    ],
+    "deny": []
+}

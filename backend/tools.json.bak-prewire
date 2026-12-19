@@ -1,0 +1,238 @@
+{
+    "tools": [
+        {
+            "name": "Subfinder",
+            "category": "Recon",
+            "command": "subfinder -d {target} -all -silent 2>/dev/null | anew {output_dir}/subdomains.txt",
+            "enabled": true
+        },
+        {
+            "name": "CRT.sh",
+            "category": "Recon",
+            "command": "curl -s \"https://crt.sh/?q=%25.{target}&output=json\" | jq -r '.[].name_value' 2>/dev/null | sed 's/\\*\\.//g' | grep -v '^$' | anew {output_dir}/subdomains.txt",
+            "enabled": true
+        },
+        {
+            "name": "Chaos",
+            "category": "Recon",
+            "command": "chaos -d {target} -silent 2>/dev/null | anew {output_dir}/subdomains.txt",
+            "enabled": false
+        },
+        {
+            "name": "GitHub-Subdomains",
+            "category": "Recon",
+            "command": "github-subdomains -d {target} -t {github_token} -o {output_dir}/github-subdomains.txt 2>/dev/null; cat {output_dir}/github-subdomains.txt 2>/dev/null | anew {output_dir}/subdomains.txt >/dev/null",
+            "enabled": false
+        },
+        {
+            "name": "HTTP Probe",
+            "category": "Recon",
+            "command": "f={output_dir}/subdomains.txt; [ -s \"$f\" ] || echo {target} > \"$f\"; httpx-toolkit -l \"$f\" -silent -nc -o {output_dir}/live.txt",
+            "enabled": true
+        },
+        {
+            "name": "Tech Fingerprint",
+            "category": "Recon",
+            "command": "f={output_dir}/live.txt; [ -s \"$f\" ] || echo https://{target} > \"$f\"; httpx-toolkit -l \"$f\" -silent -nc -sc -title -tech-detect -server -o {output_dir}/fingerprint.txt",
+            "enabled": true
+        },
+        {
+            "name": "WAF Detect",
+            "category": "Recon",
+            "command": "f={output_dir}/live.txt; [ -s \"$f\" ] || echo https://{target} > \"$f\"; wafw00f -i \"$f\" -o {output_dir}/wafw00f.txt 2>/dev/null; cat {output_dir}/wafw00f.txt 2>/dev/null",
+            "enabled": false
+        },
+        {
+            "name": "Port Scan (naabu)",
+            "category": "Ports & Services",
+            "command": "naabu -host {target} -top-ports 200 -s connect -silent -o {output_dir}/ports.txt 2>/dev/null; cat {output_dir}/ports.txt 2>/dev/null",
+            "enabled": false
+        },
+        {
+            "name": "Service/Version (nmap)",
+            "category": "Ports & Services",
+            "command": "ports=$(cut -d: -f2 {output_dir}/ports.txt 2>/dev/null | sort -un | paste -sd,); [ -z \"$ports\" ] && ports=80,443,8080,8443; nmap -sT -sV -T4 -Pn -p \"$ports\" {target} -oN {output_dir}/nmap.txt 2>/dev/null; grep -E 'open' {output_dir}/nmap.txt 2>/dev/null",
+            "enabled": false
+        },
+        {
+            "name": "TLS Inspect (tlsx)",
+            "category": "Ports & Services",
+            "command": "f={output_dir}/subdomains.txt; [ -s \"$f\" ] || echo {target} > \"$f\"; tlsx -l \"$f\" -silent -san -cn -expired -self-signed -o {output_dir}/tls.txt 2>/dev/null; cat {output_dir}/tls.txt 2>/dev/null | head -40",
+            "enabled": false
+        },
+        {
+            "name": "Subdomain Takeover (subzy)",
+            "category": "Takeover",
+            "command": "f={output_dir}/subdomains.txt; [ -s \"$f\" ] || echo {target} > \"$f\"; subzy run --targets \"$f\" --hide_fails 2>/dev/null | tee {output_dir}/subzy.txt",
+            "enabled": false
+        },
+        {
+            "name": "Subdomain Takeover (subjack)",
+            "category": "Takeover",
+            "command": "f={output_dir}/subdomains.txt; [ -s \"$f\" ] || echo {target} > \"$f\"; subjack -w \"$f\" -t 50 -ssl -o {output_dir}/subjack.txt 2>/dev/null; cat {output_dir}/subjack.txt 2>/dev/null",
+            "enabled": false
+        },
+        {
+            "name": "Screenshots (gowitness)",
+            "category": "Recon",
+            "command": "f={output_dir}/live.txt; [ -s \"$f\" ] || echo https://{target} > \"$f\"; gowitness scan file -f \"$f\" --screenshot-path {output_dir}/screenshots --write-none 2>/dev/null; ls {output_dir}/screenshots 2>/dev/null | wc -l",
+            "enabled": false
+        },
+        {
+            "name": "WordPress (wpscan)",
+            "category": "CMS",
+            "command": "wpscan --url https://{target} --no-banner --random-user-agent -f cli-no-color --no-update 2>/dev/null | tee {output_dir}/wpscan.txt",
+            "enabled": false
+        },
+        {
+            "name": "URL Collection",
+            "category": "URLs & Params",
+            "command": "f={output_dir}/live.txt; [ -s \"$f\" ] || echo https://{target} > \"$f\"; { katana -list \"$f\" -d 2 -jc -silent -nc 2>/dev/null; gau --subs {target} 2>/dev/null; echo {target} | waybackurls 2>/dev/null; } | grep -E '^https?://' | uro 2>/dev/null | anew {output_dir}/urls.txt >/dev/null; wc -l {output_dir}/urls.txt",
+            "enabled": true
+        },
+        {
+            "name": "GF Classify",
+            "category": "URLs & Params",
+            "command": "u={output_dir}/urls.txt; [ -s \"$u\" ] || exit 0; for p in xss sqli ssrf redirect lfi rce ssti idor; do gf \"$p\" < \"$u\" 2>/dev/null | sort -u > {output_dir}/gf_$p.txt; done; wc -l {output_dir}/gf_*.txt 2>/dev/null",
+            "enabled": true
+        },
+        {
+            "name": "Param Discovery",
+            "category": "URLs & Params",
+            "command": "arjun -u https://{target} -oT {output_dir}/arjun_params.txt -q 2>/dev/null; cat {output_dir}/arjun_params.txt 2>/dev/null",
+            "enabled": false
+        },
+        {
+            "name": "JS Collection",
+            "category": "Secrets & JS",
+            "command": "f={output_dir}/live.txt; [ -s \"$f\" ] || echo https://{target} > \"$f\"; { cat \"$f\" | subjs 2>/dev/null; grep -Eo 'https?://[^ \"]+\\.js' {output_dir}/urls.txt 2>/dev/null; } | grep -E '^https?://' | anew {output_dir}/js.txt >/dev/null; wc -l {output_dir}/js.txt",
+            "enabled": true
+        },
+        {
+            "name": "JS Secrets",
+            "category": "Secrets & JS",
+            "command": "u={output_dir}/js.txt; [ -s \"$u\" ] || exit 0; head -120 \"$u\" | timeout -k 5 90 mantra 2>/dev/null | tee {output_dir}/js_secrets.txt; true",
+            "enabled": false
+        },
+        {
+            "name": "JS Endpoints",
+            "category": "Secrets & JS",
+            "command": "u={output_dir}/js.txt; [ -s \"$u\" ] || exit 0; timeout -k 5 90 bash -c 'head -80 \"$0\" | while read -r j; do timeout -k 2 10 SecretFinder -i \"$j\" -o cli 2>/dev/null; done' \"$u\" | sort -u > {output_dir}/js_secretfinder.txt; wc -l {output_dir}/js_secretfinder.txt; true",
+            "enabled": false
+        },
+        {
+            "name": "Exposed .git",
+            "category": "Secrets & JS",
+            "command": "f={output_dir}/live.txt; [ -s \"$f\" ] || echo https://{target} > \"$f\"; httpx-toolkit -l \"$f\" -path /.git/HEAD -mc 200 -silent -nc 2>/dev/null | tee {output_dir}/git_exposed.txt",
+            "enabled": false
+        },
+        {
+            "name": "Content Discovery",
+            "category": "Content Discovery",
+            "command": "f={output_dir}/live.txt; [ -s \"$f\" ] || echo https://{target} > \"$f\"; dirsearch -l \"$f\" -e php,asp,aspx,jsp,json,bak,config,env,zip,sql,old,git -x 429,503 --format plain -o {output_dir}/dirsearch.txt -q 2>/dev/null; cat {output_dir}/dirsearch.txt 2>/dev/null",
+            "enabled": false
+        },
+        {
+            "name": "Nuclei",
+            "category": "Vuln Scanning",
+            "command": "f={output_dir}/live.txt; [ -s \"$f\" ] || echo https://{target} > \"$f\"; nuclei -l \"$f\" -silent -nc -jsonl -o {output_dir}/nuclei_results.json 2>/dev/null",
+            "enabled": true
+        },
+        {
+            "name": "Nuclei DAST",
+            "category": "Vuln Scanning",
+            "command": "u={output_dir}/urls.txt; [ -s \"$u\" ] || exit 0; nuclei -l \"$u\" -dast -t {fuzzing_templates} -silent -nc -jsonl -o {output_dir}/nuclei_dast.json 2>/dev/null",
+            "enabled": false
+        },
+        {
+            "name": "Nikto",
+            "category": "Vuln Scanning",
+            "command": "nikto -h {target} -maxtime 120s -o {output_dir}/nikto.txt 2>/dev/null; cat {output_dir}/nikto.txt 2>/dev/null",
+            "enabled": false
+        },
+        {
+            "name": "Dalfox XSS",
+            "category": "XSS",
+            "command": "u={output_dir}/gf_xss.txt; [ -s \"$u\" ] || u={output_dir}/urls.txt; [ -s \"$u\" ] || exit 0; dalfox file \"$u\" --no-color --no-spinner --silence --skip-bav -o {output_dir}/dalfox_xss.txt 2>/dev/null; cat {output_dir}/dalfox_xss.txt 2>/dev/null",
+            "enabled": true
+        },
+        {
+            "name": "XSStrike",
+            "category": "XSS",
+            "command": "u={output_dir}/gf_xss.txt; [ -s \"$u\" ] || exit 0; while read -r url; do XSStrike -u \"$url\" --skip 2>/dev/null; done < \"$u\" | tee {output_dir}/xsstrike.txt",
+            "enabled": false
+        },
+        {
+            "name": "SQLi (sqlmap)",
+            "category": "Injection",
+            "command": "u={output_dir}/gf_sqli.txt; [ -s \"$u\" ] || exit 0; sqlmap -m \"$u\" --batch --random-agent --level 1 --risk 1 --output-dir={output_dir}/sqlmap 2>/dev/null | tail -60",
+            "enabled": false
+        },
+        {
+            "name": "SSTI (SSTImap)",
+            "category": "Injection",
+            "command": "u={output_dir}/gf_ssti.txt; [ -s \"$u\" ] || exit 0; while read -r url; do SSTImap -u \"$url\" 2>/dev/null; done < \"$u\" | tee {output_dir}/sstimap.txt",
+            "enabled": false
+        },
+        {
+            "name": "Command Injection (commix)",
+            "category": "Injection",
+            "command": "u={output_dir}/gf_rce.txt; [ -s \"$u\" ] || exit 0; commix --batch -m \"$u\" --output-dir={output_dir}/commix 2>/dev/null | tail -60",
+            "enabled": false
+        },
+        {
+            "name": "LFI (lfimap)",
+            "category": "Injection",
+            "command": "u={output_dir}/gf_lfi.txt; [ -s \"$u\" ] || exit 0; while read -r url; do lfimap -U \"$url\" 2>/dev/null; done < \"$u\" | tee {output_dir}/lfimap.txt",
+            "enabled": false
+        },
+        {
+            "name": "GraphQL Fingerprint",
+            "category": "API Testing",
+            "command": "graphw00f -d -f -t https://{target} 2>/dev/null | tee {output_dir}/graphw00f.txt; graphw00f -d -f -t https://{target}/graphql 2>/dev/null | tee -a {output_dir}/graphw00f.txt",
+            "enabled": false
+        },
+        {
+            "name": "GraphQL Schema",
+            "category": "API Testing",
+            "command": "clairvoyance -o {output_dir}/graphql_schema.json https://{target}/graphql 2>/dev/null; head -c 400 {output_dir}/graphql_schema.json 2>/dev/null",
+            "enabled": false
+        },
+        {
+            "name": "CORS (Corsy)",
+            "category": "API Testing",
+            "command": "f={output_dir}/live.txt; [ -s \"$f\" ] || echo https://{target} > \"$f\"; Corsy -i \"$f\" -o {output_dir}/corsy.json 2>/dev/null; cat {output_dir}/corsy.json 2>/dev/null",
+            "enabled": false
+        },
+        {
+            "name": "Open Redirect (Oralyzer)",
+            "category": "Misc",
+            "command": "u={output_dir}/gf_redirect.txt; [ -s \"$u\" ] || exit 0; Oralyzer -l \"$u\" -o {output_dir}/oralyzer.json 2>/dev/null; cat {output_dir}/oralyzer.json 2>/dev/null",
+            "enabled": false
+        },
+        {
+            "name": "CRLF (crlfuzz)",
+            "category": "Misc",
+            "command": "u={output_dir}/urls.txt; [ -s \"$u\" ] || exit 0; crlfuzz -l \"$u\" -s -o {output_dir}/crlf.txt 2>/dev/null; cat {output_dir}/crlf.txt 2>/dev/null",
+            "enabled": false
+        },
+        {
+            "name": "403 Bypass (nomore403)",
+            "category": "Misc",
+            "command": "f={output_dir}/live.txt; [ -s \"$f\" ] || echo https://{target} > \"$f\"; while read -r url; do nomore403 -u \"$url\" 2>/dev/null; done < \"$f\" | tee {output_dir}/nomore403.txt",
+            "enabled": false
+        },
+        {
+            "name": "Request Smuggling (smuggler)",
+            "category": "Misc",
+            "command": "f={output_dir}/live.txt; [ -s \"$f\" ] || echo https://{target} > \"$f\"; while read -r url; do smuggler -u \"$url\" -q 2>/dev/null; done < \"$f\" | tee {output_dir}/smuggler.txt",
+            "enabled": false
+        },
+        {
+            "name": "CMS Detect (CMSeeK)",
+            "category": "Misc",
+            "command": "CMSeeK -u {target} --batch 2>/dev/null | tee {output_dir}/cmseek.txt",
+            "enabled": false
+        }
+    ]
+}
