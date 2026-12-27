@@ -26,12 +26,12 @@ import csv
 import io
 import hashlib
 import html
+import ipaddress
 import ssl
 import urllib.request
 import urllib.parse
 
 from flask import Flask, jsonify, request, send_from_directory, Response, stream_with_context
-from flask_cors import CORS
 
 from database import DatabaseManager
 from decision_tree import AttackDecisionTree
@@ -116,10 +116,49 @@ def _all_secrets(cfg):
     return secrets
 
 
+def _katana_scope_args():
+    """katana flags that keep the crawler inside Scope Guard while it follows
+    links (empty when Scope Guard is off)."""
+    in_scope, out_of_scope = scope_guard.crawl_regexes()
+    args = []
+    if in_scope:
+        args += ["-cs", shlex.quote(in_scope)]
+    if out_of_scope:
+        args += ["-cos", shlex.quote(out_of_scope)]
+    return " ".join(args)
+
+
+# Files one module writes for the next one to probe. Reports are left alone:
+# a finding may legitimately quote a third-party URL.
+_TARGET_LIST_RE = re.compile(r"(subdomains|resolved|live|urls|js|api_urls|dirs|paramspider|gf_[a-z]+)\.txt")
+
+
+def _scrub_out_of_scope(out_dir):
+    """Remove excluded and out-of-scope hosts from the target lists in out_dir,
+    so the next module in the chain never probes them."""
+    try:
+        names = os.listdir(out_dir)
+    except OSError:
+        return
+    for name in names:
+        path = os.path.join(out_dir, name)
+        if not name.endswith(".txt") or not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8", errors="replace") as f:
+            lines = f.readlines()
+        if not (_TARGET_LIST_RE.fullmatch(name) or scope_guard.is_target_list(lines)):
+            continue
+        kept, dropped = scope_guard.filter_lines(lines)
+        if dropped:
+            with open(path, "w", encoding="utf-8") as f:
+                f.writelines(kept)
+            log(f"[scope] Removed {dropped} out-of-scope line(s) from {name}.")
+
+
 def substitute_placeholders(command, target, out_dir, cfg):
     """Expand the placeholders a module command may contain. Every value
     is shell-quoted. Supported: {target} {output_dir} {github_token}
-    {secret:NAME} {seclists} {fuzzing_templates} {tools_dir}."""
+    {secret:NAME} {seclists} {fuzzing_templates} {tools_dir} {katana_scope}."""
     secrets = _all_secrets(cfg)
     cmd = (command
            .replace("{target}", shlex.quote(target))
@@ -127,7 +166,8 @@ def substitute_placeholders(command, target, out_dir, cfg):
            .replace("{github_token}", shlex.quote(secrets.get("github_token", "")))
            .replace("{seclists}", shlex.quote(SECLISTS_DIR))
            .replace("{fuzzing_templates}", shlex.quote(FUZZING_TEMPLATES_DIR))
-           .replace("{tools_dir}", shlex.quote(TOOLS_DIR)))
+           .replace("{tools_dir}", shlex.quote(TOOLS_DIR))
+           .replace("{katana_scope}", _katana_scope_args()))
     cmd = _SECRET_RE.sub(lambda m: shlex.quote(secrets.get(m.group(1), "")), cmd)
     return cmd
 
@@ -169,7 +209,56 @@ def build_tool_env():
     return env
 
 app = Flask(__name__, static_folder=FRONTEND_DIR, static_url_path="")
-CORS(app)
+
+
+# --------------------------------------------------------------------------
+# Local-only access
+# --------------------------------------------------------------------------
+# The dashboard has no login, yet it can start scans and edit module commands,
+# so it answers only the page it served itself, on this machine. No CORS
+# headers are sent, and every request is checked:
+#   * the caller must be on this machine (loopback address);
+#   * the Host header must be a loopback name, which stops DNS-rebinding sites;
+#   * anything that changes state must not come from another web origin.
+# From another device, tunnel over SSH instead of opening the port:
+#   ssh -L 5000:127.0.0.1:5000 user@this-machine
+_LOOPBACK_NAMES = {"127.0.0.1", "localhost", "::1"}
+
+
+def _is_loopback_address(addr):
+    try:
+        ip = ipaddress.ip_address(addr or "")
+    except ValueError:
+        return False
+    return (getattr(ip, "ipv4_mapped", None) or ip).is_loopback
+
+
+@app.before_request
+def _local_requests_only():
+    host = request.host.lower()
+    try:
+        name = urllib.parse.urlsplit("//" + host).hostname or ""
+    except ValueError:
+        name = ""
+    if not _is_loopback_address(request.remote_addr) or name not in _LOOPBACK_NAMES:
+        return jsonify({"error": "AIR only answers requests from this machine."}), 403
+    # Browsers label where a request came from; other sites may not use the API,
+    # not even with a plain GET.
+    if (request.path.startswith("/api/")
+            and request.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none")):
+        return jsonify({"error": "Request from another site refused."}), 403
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        origin = request.headers.get("Origin")
+        if origin is not None and urllib.parse.urlsplit(origin).netloc.lower() != host:
+            return jsonify({"error": "Request from another site refused."}), 403
+
+
+@app.after_request
+def _security_headers(response):
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 lock = threading.RLock()
 db = DatabaseManager()
@@ -523,176 +612,6 @@ def run_in_pty(cmd):
     return proc.returncode
 
 
-# --------------------------------------------------------------------------
-# General-purpose embedded terminal (Dashboard tab)
-#
-# Reuses the same PTY-streaming approach as the scan pipeline above, but
-# with its own isolated state so ad-hoc commands (installing a tool,
-# checking a version, a quick one-off) never interleave with scan logs.
-#
-# Deliberately NOT a full interactive TTY: there's no stdin channel back
-# into the running process, so commands that need interactive input —
-# most notably `sudo` prompting for a password — will hang until they
-# time out rather than actually prompt you. This mirrors the same
-# trust boundary as the rest of AIR (single-user, localhost-bound) and
-# is documented in the UI rather than silently broken. For anything
-# needing `sudo`, configure passwordless sudo for specific commands on
-# your own machine, or run it in a real terminal instead.
-# --------------------------------------------------------------------------
-terminal_lock = threading.Lock()
-terminal_state = {
-    "running": False,
-    "logs": [],
-    "exit_code": None,
-    "pgid": None,
-    "stop_flag": False,
-    "command": "",
-}
-
-TERMINAL_MAX_RUNTIME_SECONDS = 600  # hard cap so a stuck command can't run forever unattended
-
-
-def _terminal_log(line):
-    line = sanitize_line(line)
-    with terminal_lock:
-        terminal_state["logs"].append(f"[{time.strftime('%H:%M:%S')}] {line}")
-        if len(terminal_state["logs"]) > 2000:
-            terminal_state["logs"] = terminal_state["logs"][-1500:]
-
-
-def run_terminal_command(cmd):
-    import pty
-
-    with terminal_lock:
-        if terminal_state["running"]:
-            return
-        terminal_state["running"] = True
-        terminal_state["exit_code"] = None
-        terminal_state["stop_flag"] = False
-        terminal_state["command"] = cmd
-        terminal_state["logs"] = []
-
-    _terminal_log(f"$ {cmd}")
-
-    master_fd, slave_fd = pty.openpty()
-    try:
-        fcntl.ioctl(slave_fd, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 200, 0, 0))
-    except Exception:
-        pass
-
-    proc = subprocess.Popen(
-        cmd,
-        shell=True,
-        executable="/bin/bash",
-        stdin=slave_fd,
-        stdout=slave_fd,
-        stderr=slave_fd,
-        preexec_fn=os.setsid,
-        close_fds=True,
-        cwd=SCANS_DIR,
-        env=build_tool_env(),
-    )
-    os.close(slave_fd)
-
-    with terminal_lock:
-        terminal_state["pgid"] = proc.pid
-
-    start_time = time.time()
-    buf = b""
-    try:
-        while True:
-            with terminal_lock:
-                stop = terminal_state["stop_flag"]
-            if stop or (time.time() - start_time) > TERMINAL_MAX_RUNTIME_SECONDS:
-                if not stop:
-                    _terminal_log(f"[!] Command exceeded {TERMINAL_MAX_RUNTIME_SECONDS}s limit — terminating.")
-                try:
-                    os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                break
-            try:
-                ready, _, _ = select.select([master_fd], [], [], 0.5)
-            except OSError:
-                break
-            if master_fd in ready:
-                try:
-                    data = os.read(master_fd, 4096)
-                except OSError:
-                    data = b""
-                if not data:
-                    break
-                buf += data
-                while b"\n" in buf:
-                    line, buf = buf.split(b"\n", 1)
-                    text = line.decode("utf-8", errors="replace").rstrip("\r")
-                    if text:
-                        _terminal_log(text)
-            if proc.poll() is not None:
-                try:
-                    while True:
-                        data = os.read(master_fd, 4096)
-                        if not data:
-                            break
-                        buf += data
-                except OSError:
-                    pass
-                break
-    finally:
-        try:
-            os.close(master_fd)
-        except OSError:
-            pass
-
-    if buf:
-        text = buf.decode("utf-8", errors="replace").rstrip("\r")
-        if text:
-            _terminal_log(text)
-
-    proc.wait()
-    with terminal_lock:
-        terminal_state["pgid"] = None
-        terminal_state["running"] = False
-        terminal_state["exit_code"] = proc.returncode
-    _terminal_log(f"[exit code: {proc.returncode}]")
-
-
-@app.route("/api/terminal/run", methods=["POST"])
-def terminal_run():
-    with terminal_lock:
-        if terminal_state["running"]:
-            return jsonify({"ok": False, "error": "A terminal command is already running."}), 400
-    data = request.json or {}
-    cmd = (data.get("command") or "").strip()
-    if not cmd or len(cmd) > 2000:
-        return jsonify({"ok": False, "error": "Command must be 1-2000 characters."}), 400
-    threading.Thread(target=run_terminal_command, args=(cmd,), daemon=True).start()
-    return jsonify({"ok": True})
-
-
-@app.route("/api/terminal/stop", methods=["POST"])
-def terminal_stop():
-    with terminal_lock:
-        if not terminal_state["running"]:
-            return jsonify({"ok": True, "status": "not_running"})
-        terminal_state["stop_flag"] = True
-    return jsonify({"ok": True, "status": "stopping"})
-
-
-@app.route("/api/terminal/status", methods=["GET"])
-def terminal_status():
-    since = request.args.get("since", default=0, type=int)
-    with terminal_lock:
-        logs_slice = terminal_state["logs"][since:]
-        return jsonify({
-            "running": terminal_state["running"],
-            "logs": logs_slice,
-            "log_count": len(terminal_state["logs"]),
-            "exit_code": terminal_state["exit_code"],
-            "command": terminal_state["command"],
-        })
-
-
 # Shell keywords, builtins and ubiquitous coreutils that are never the
 # "real" tool a module depends on — so availability checks don't flag a
 # `while`/`for`/`tee` as a missing binary.
@@ -958,6 +877,7 @@ def _execute_module(tool, target, out_dir, cfg):
         log(f"[!] Critical error running {tool['name']}: {e}")
         status = "error"
 
+    _scrub_out_of_scope(out_dir)
     _parse_outputs(out_dir, target)
     return status
 
@@ -3074,10 +2994,6 @@ if __name__ == "__main__":
     print(f"[AIR] Starting backend — {BUILD_TAG}")
     print(f"[AIR] BASE_DIR   = {BASE_DIR}")
     print(f"[AIR] SCANS_DIR  = {SCANS_DIR}")
-    # Bind to loopback only: AIR has an unauthenticated arbitrary-command
-    # runner, so it must not be reachable from the network. Override with
-    # AIR_BIND_HOST only if you know what you're doing (e.g. 0.0.0.0 behind
-    # a firewall/reverse proxy you trust).
-    bind_host = os.environ.get("AIR_BIND_HOST", "127.0.0.1")
-    print(f"[AIR] BIND_HOST  = {bind_host}:5000")
-    app.run(host=bind_host, port=5000, debug=False, threaded=True)
+    # Loopback only: there is no login (see _local_requests_only above).
+    print("[AIR] BIND_HOST  = 127.0.0.1:5000")
+    app.run(host="127.0.0.1", port=5000, debug=False, threaded=True)

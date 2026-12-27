@@ -2,11 +2,26 @@
 
 import os
 import sys
-import time
+import sqlite3
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "backend"))
 from scheduler import ScheduleManager
+
+
+def _backdate(db_path, schedule_id, hours_ago=1):
+    """Force a schedule's next_run_at into the past, deterministically.
+
+    Real-time sleeps are flaky (they depend on scheduling jitter and
+    machine speed); rewriting the stored timestamp directly is instant
+    and exact regardless of test environment.
+    """
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            "UPDATE schedules SET next_run_at = datetime('now', ?) WHERE id = ?",
+            (f"-{hours_ago} hours", schedule_id),
+        )
+        conn.commit()
 
 
 def test_add_and_list_schedule():
@@ -21,12 +36,13 @@ def test_add_and_list_schedule():
 
 def test_due_returns_overdue():
     with tempfile.TemporaryDirectory() as tmp:
-        sm = ScheduleManager(os.path.join(tmp, "test.db"))
-        # 0.01 hour = 36 seconds — past immediately on a slow system
-        sm.add("example.com", [], 0.01)
-        time.sleep(0.5)
+        db_path = os.path.join(tmp, "test.db")
+        sm = ScheduleManager(db_path)
+        sid = sm.add("example.com", [], 24)
+        _backdate(db_path, sid, hours_ago=1)
         due = sm.due()
         assert len(due) == 1
+        assert due[0]["id"] == sid
 
 
 def test_due_excludes_future_schedules():

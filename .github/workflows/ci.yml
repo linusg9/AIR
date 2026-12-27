@@ -8,7 +8,8 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # 22.04 still ships Python 3.8 and 3.9
+    runs-on: ubuntu-22.04
     strategy:
       matrix:
         python-version: ["3.8", "3.9", "3.10", "3.11", "3.12"]
@@ -24,7 +25,10 @@ jobs:
           pip install -r requirements.txt
           pip install pytest
       - name: Run tests
-        run: pytest -q
+        # run separately: the two folders share test file names
+        run: |
+          pytest -q tests
+          pytest -q AIR_Unified_Platform/tests
       - name: Compile-check
         run: |
           python -m py_compile backend/app.py
