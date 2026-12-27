@@ -1,5 +1,4 @@
 Flask>=3.0
-Flask-Cors>=4.0
 
 # Optional — RAG knowledge base (backend/knowledge_base.py).
 # Not required: if chromadb isn't installed, the app automatically

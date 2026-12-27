@@ -50,8 +50,11 @@ cd AIR_Unified_Platform
 
 Then open <http://localhost:5000>.
 
-> The launcher creates a Python venv, installs Flask + Flask-Cors, and
-> starts the backend on port 5000.
+> The launcher creates a Python venv, installs Flask, and starts the backend
+> on port 5000.
+>
+> The dashboard has no login, so it only answers this machine and its own page.
+> From another device, use `ssh -L 5000:127.0.0.1:5000 user@your-machine`.
 
 ### Optional: enable the AI co-pilot
 

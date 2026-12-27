@@ -50,8 +50,11 @@ cd AIR_Unified_Platform
 
 Then open <http://localhost:5000>.
 
-> The launcher creates a Python venv, installs Flask + Flask-Cors, and
-> starts the backend on port 5000.
+> The launcher creates a Python venv, installs Flask, and starts the backend
+> on port 5000.
+>
+> The dashboard has no login, so it only answers this machine and its own page.
+> From another device, use `ssh -L 5000:127.0.0.1:5000 user@your-machine`.
 
 ### Optional: enable the AI co-pilot
 
@@ -133,7 +136,6 @@ Press `/` from anywhere in the app to jump straight to the chat input.
 | **Submission-ready export** | One-click Markdown writeup (title, steps to reproduce, impact, remediation) for a single finding — the format you'd paste into a H1/Bugcrowd report. |
 | **CVE Finder** | Keyword lookup against the free NVD API, cached locally, surfaced automatically in AI chat context for relevant findings. |
 | **Payload Generator** | Curated, filterable payload reference (XSS, SQLi, IDOR, SSRF, XXE, command injection, JWT) with context and tag filters. |
-| **Quick Command Runner** | Embedded terminal on the Dashboard for one-off commands (installing tools, checking versions) without leaving the app. Not a full interactive TTY — see note below. |
 | **RAG-grounded AI** | Security reference notes and CVEs are retrieved and injected into the AI's context automatically, before it answers — not dependent on the model deciding to "use a tool". |
 
 ---

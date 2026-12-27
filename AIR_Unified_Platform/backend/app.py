@@ -25,9 +25,10 @@ import re
 import csv
 import io
 import html
+import ipaddress
+import urllib.parse
 
 from flask import Flask, jsonify, request, send_from_directory, Response, stream_with_context
-from flask_cors import CORS
 
 from database import DatabaseManager
 from decision_tree import AttackDecisionTree
@@ -47,7 +48,56 @@ FRONTEND_DIR = os.path.abspath(os.path.join(BASE_DIR, "..", "frontend"))
 REPORTS_DIR = os.path.join(BASE_DIR, "reports")
 
 app = Flask(__name__, static_folder=FRONTEND_DIR, static_url_path="")
-CORS(app)
+
+
+# --------------------------------------------------------------------------
+# Local-only access
+# --------------------------------------------------------------------------
+# The dashboard has no login, yet it can start scans and edit module commands,
+# so it answers only the page it served itself, on this machine. No CORS
+# headers are sent, and every request is checked:
+#   * the caller must be on this machine (loopback address);
+#   * the Host header must be a loopback name, which stops DNS-rebinding sites;
+#   * anything that changes state must not come from another web origin.
+# From another device, tunnel over SSH instead of opening the port:
+#   ssh -L 5000:127.0.0.1:5000 user@this-machine
+_LOOPBACK_NAMES = {"127.0.0.1", "localhost", "::1"}
+
+
+def _is_loopback_address(addr):
+    try:
+        ip = ipaddress.ip_address(addr or "")
+    except ValueError:
+        return False
+    return (getattr(ip, "ipv4_mapped", None) or ip).is_loopback
+
+
+@app.before_request
+def _local_requests_only():
+    host = request.host.lower()
+    try:
+        name = urllib.parse.urlsplit("//" + host).hostname or ""
+    except ValueError:
+        name = ""
+    if not _is_loopback_address(request.remote_addr) or name not in _LOOPBACK_NAMES:
+        return jsonify({"error": "AIR only answers requests from this machine."}), 403
+    # Browsers label where a request came from; other sites may not use the API,
+    # not even with a plain GET.
+    if (request.path.startswith("/api/")
+            and request.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none")):
+        return jsonify({"error": "Request from another site refused."}), 403
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        origin = request.headers.get("Origin")
+        if origin is not None and urllib.parse.urlsplit(origin).netloc.lower() != host:
+            return jsonify({"error": "Request from another site refused."}), 403
+
+
+@app.after_request
+def _security_headers(response):
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 lock = threading.RLock()
 db = DatabaseManager()
@@ -985,4 +1035,5 @@ if __name__ == "__main__":
     print(f"[AIR] Starting backend — {BUILD_TAG}")
     print(f"[AIR] BASE_DIR   = {BASE_DIR}")
     print(f"[AIR] SCANS_DIR  = {SCANS_DIR}")
-    app.run(host="0.0.0.0", port=5000, debug=False, threaded=True)
+    # Loopback only: there is no login (see _local_requests_only above).
+    app.run(host="127.0.0.1", port=5000, debug=False, threaded=True)

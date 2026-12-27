@@ -696,15 +696,44 @@ let agentMode = false;
 
 function toast(msg, ok=true){
   const t = document.getElementById('toast');
-  t.innerHTML = `<i class="fa-solid ${ok ? 'fa-circle-check' : 'fa-circle-exclamation'}" style="color:${ok?'var(--signal)':'var(--alert)'}"></i> ${msg}`;
+  t.innerHTML = `<i class="fa-solid ${ok ? 'fa-circle-check' : 'fa-circle-exclamation'}" style="color:${ok?'var(--signal)':'var(--alert)'}"></i> `;
+  t.appendChild(document.createTextNode(msg));
   t.classList.add('show');
   clearTimeout(t._timer);
   t._timer = setTimeout(()=>t.classList.remove('show'), 2600);
 }
 
+// AI replies and scan data are untrusted: a scanned page can smuggle instructions
+// into the model's context. Rebuild the rendered Markdown from harmless tags only.
+const MD_TAGS = new Set(['P','BR','STRONG','B','EM','I','DEL','CODE','PRE','UL','OL','LI','BLOCKQUOTE',
+  'H1','H2','H3','H4','H5','H6','HR','TABLE','THEAD','TBODY','TR','TH','TD','A']);
+const MD_DROP = new Set(['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','TEMPLATE','NOSCRIPT','SVG','MATH']);
+function sanitizeHtml(dirty){
+  const parsed = new DOMParser().parseFromString(dirty, 'text/html');  // inert: runs nothing
+  const out = document.createElement('div');
+  (function copy(from, to){
+    from.childNodes.forEach(node => {
+      if(node.nodeType === Node.TEXT_NODE){ to.appendChild(document.createTextNode(node.nodeValue)); return; }
+      if(node.nodeType !== Node.ELEMENT_NODE) return;
+      const tag = node.tagName.toUpperCase();
+      if(MD_DROP.has(tag)) return;
+      if(!MD_TAGS.has(tag)){ copy(node, to); return; }
+      const el = document.createElement(tag.toLowerCase());
+      const href = tag === 'A' ? (node.getAttribute('href') || '').trim() : '';
+      if(/^(https?:|mailto:)/i.test(href)){ el.href = href; el.target = '_blank'; el.rel = 'noopener noreferrer'; }
+      copy(node, el);
+      to.appendChild(el);
+    });
+  })(parsed.body, out);
+  return out.innerHTML;
+}
+
+// A value placed inside an onclick="..." attribute, as one JavaScript string.
+function jsArg(value){ return escapeHtml(JSON.stringify(String(value ?? ''))); }
+
 function mdRender(text){
   try{
-    if(window.marked) return marked.parse(text, {breaks:true});
+    if(window.marked) return sanitizeHtml(marked.parse(text, {breaks:true}));
   } catch(e){}
   return escapeHtml(text);
 }
@@ -956,7 +985,7 @@ function renderChains(chains, riskScore){
   const el = document.getElementById('chainList');
   if(!chains || !chains.length){ el.innerHTML = '<span class="empty-note">// Run a scan to correlate findings into exploit chains.</span>'; return; }
   el.innerHTML = chains.map(c => `
-    <div class="chain-card impact-${(c.impact||'').toLowerCase()}">
+    <div class="chain-card impact-${sevClass(c.impact)}">
       <div class="chain-head">
         <span class="chain-title">${escapeHtml(c.title)}</span>
         <span class="badge ${sevClass(c.impact)}">${escapeHtml(c.impact)}</span>
@@ -974,7 +1003,7 @@ async function fetchScanHistory(){
   const sel = document.getElementById('scanSelector');
   const current = sel.value;
   sel.innerHTML = '<option value="">-- Select Scan Session --</option>' +
-    data.scans.map(s=>`<option value="${s}">${s}</option>`).join('');
+    data.scans.map(s=>`<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
   if(data.scans.includes(current)) sel.value = current;
 }
 
@@ -1052,7 +1081,7 @@ async function loadScanFiles(){
   const res = await fetch(`/api/history/${encodeURIComponent(scanName)}`);
   const data = await res.json();
   fileSel.innerHTML = '<option value="">-- Select File --</option>' +
-    data.files.map(f=>`<option value="${f}">${f}</option>`).join('');
+    data.files.map(f=>`<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('');
   fileSel.disabled = false;
 }
 
@@ -1185,7 +1214,7 @@ async function loadModels(){
   const res = await fetch('/api/ai/models');
   const data = await res.json();
   if(data.ok){
-    sel.innerHTML = data.models.map(m=>`<option value="${m}">${m}</option>`).join('') || '<option>No models pulled</option>';
+    sel.innerHTML = data.models.map(m=>`<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('') || '<option>No models pulled</option>';
   } else {
     sel.innerHTML = '<option>Ollama unreachable</option>';
   }
@@ -1535,7 +1564,7 @@ async function loadChangelog(){
       <span class="cl-meta">${escapeHtml(c.timestamp)}</span>
       ${c.reverted
         ? '<span class="cl-reverted-badge">Reverted</span>'
-        : `<button class="cl-revert" onclick="revertChange('${c.id}')"><i class="fa-solid fa-rotate-left"></i> Revert</button>`
+        : `<button class="cl-revert" onclick="revertChange(${jsArg(c.id)})"><i class="fa-solid fa-rotate-left"></i> Revert</button>`
       }
     </div>
   `).join('');

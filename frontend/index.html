@@ -249,12 +249,12 @@ body{
 
 .stack{display:flex;flex-direction:column;gap:18px;}
 
-#logBox, #termLogBox{
+#logBox{
   background:linear-gradient(180deg,#05080D,#070B12); border:1px solid var(--line-soft); border-radius:var(--radius-sm);
   padding:16px 18px; font-family:'JetBrains Mono',monospace; font-size:12.5px;
   height:320px; overflow-y:auto; line-height:1.65; box-shadow:inset 0 0 40px rgba(0,0,0,0.55);
 }
-#logBox div, #termLogBox div{white-space:pre-wrap;word-break:break-word;}
+#logBox div{white-space:pre-wrap;word-break:break-word;}
 @keyframes lineIn{from{opacity:0;}to{opacity:1;}}
 .log-plus{color:var(--signal);}
 .log-minus{color:var(--alert);}
@@ -711,7 +711,7 @@ button{transition:transform .12s var(--ease),filter .15s,border-color .15s,backg
             <textarea id="apInScope" class="field mono ap-scope-ta" placeholder="example.com&#10;*.example.com&#10;api.example.com"></textarea>
             <label class="ap-scope-label">Out-of-scope <span>(excluded from runs)</span></label>
             <textarea id="apOutScope" class="field mono ap-scope-ta" placeholder="billing.example.com&#10;admin.example.com"></textarea>
-            <label class="ap-check"><input type="checkbox" id="apScopeGuard"> Enforce Scope Guard everywhere (block out-of-scope on all scans)</label>
+            <label class="ap-check"><input type="checkbox" id="apScopeGuard"> Enforce the in-scope list on all scans (exclusions always apply)</label>
             <div class="ap-scope-btns">
               <button class="btn-ghost" onclick="saveScopeFromAP()"><i class="fa-solid fa-floppy-disk"></i> Save</button>
               <button class="btn-execute" id="apScopeBtn" onclick="runInScope()"><i class="fa-solid fa-list-check"></i> Run in-scope list</button>
@@ -740,23 +740,6 @@ button{transition:transform .12s var(--ease),filter .15s,border-color .15s,backg
         <div class="grid" id="activeToolsContainer" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr));"></div>
       </div>
 
-      <div class="panel">
-        <div class="panel-head">
-          <div class="panel-title"><i class="fa-solid fa-square-terminal"></i> Quick Command Runner</div>
-          <div style="display:flex;gap:8px;">
-            <button class="btn-stop" id="termStopBtn" onclick="stopTerminalCommand()" style="display:none;"><i class="fa-solid fa-stop"></i> Stop</button>
-          </div>
-        </div>
-        <div class="hint-text" style="margin-bottom:10px;">
-          Runs directly on this machine, outside the scan pipeline — for installing tools, checking versions, or any one-off command.
-          Not a full interactive shell: commands needing input (like a <span class="mono">sudo</span> password prompt) will hang until they time out. For those, use a real terminal instead.
-        </div>
-        <div class="add-row">
-          <input type="text" id="termCommand" class="field mono" placeholder="e.g. go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest" onkeydown="if(event.key==='Enter')runTerminalCommand()">
-          <button class="btn-execute" style="border-radius:8px;" id="termRunBtn" onclick="runTerminalCommand()"><i class="fa-solid fa-play"></i> Run</button>
-        </div>
-        <div id="termLogBox" style="margin-top:12px;height:180px;"><div class="log-dim">[*] Idle. Enter a command above.</div></div>
-      </div>
     </div>
 
     <div class="view" id="view-chains">
@@ -987,7 +970,7 @@ button{transition:transform .12s var(--ease),filter .15s,border-color .15s,backg
       <div class="panel">
         <div class="panel-head"><div class="panel-title"><i class="fa-solid fa-shield-halved"></i> Scope Guard</div></div>
         <div class="hint-text" style="margin-bottom:14px;">
-          Hard-blocks any scan against a target that isn't allow-listed below — not just a warning. This is the single most common way hunters accidentally get removed from a bounty program: scanning an out-of-scope asset by mistake. Off by default so it never changes behavior unless you turn it on.
+          Hard-blocks any scan against a target that isn't allow-listed below — not just a warning. This is the single most common way hunters accidentally get removed from a bounty program: scanning an out-of-scope asset by mistake. The allow-list is off until you turn it on. Out-of-scope entries are always excluded.
         </div>
         <div class="settings-field" style="margin-bottom:14px;">
           <label class="toggle-row">
@@ -1202,7 +1185,8 @@ function toast(msg, ok=true){
   }
   const t = document.createElement('div');
   t.className = 'toast';
-  t.innerHTML = `<i class="fa-solid ${ok ? 'fa-circle-check' : 'fa-circle-exclamation'}" style="color:${ok?'var(--signal)':'var(--alert)'}"></i> ${msg}`;
+  t.innerHTML = `<i class="fa-solid ${ok ? 'fa-circle-check' : 'fa-circle-exclamation'}" style="color:${ok?'var(--signal)':'var(--alert)'}"></i> `;
+  t.appendChild(document.createTextNode(msg));
   container.appendChild(t);
   // Force reflow so the enter transition actually plays.
   void t.offsetWidth;
@@ -1235,9 +1219,38 @@ function animateNumber(el, target, duration=600){
   requestAnimationFrame(step);
 }
 
+// AI replies and scan data are untrusted: a scanned page can smuggle instructions
+// into the model's context. Rebuild the rendered Markdown from harmless tags only.
+const MD_TAGS = new Set(['P','BR','STRONG','B','EM','I','DEL','CODE','PRE','UL','OL','LI','BLOCKQUOTE',
+  'H1','H2','H3','H4','H5','H6','HR','TABLE','THEAD','TBODY','TR','TH','TD','A']);
+const MD_DROP = new Set(['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','TEMPLATE','NOSCRIPT','SVG','MATH']);
+function sanitizeHtml(dirty){
+  const parsed = new DOMParser().parseFromString(dirty, 'text/html');  // inert: runs nothing
+  const out = document.createElement('div');
+  (function copy(from, to){
+    from.childNodes.forEach(node => {
+      if(node.nodeType === Node.TEXT_NODE){ to.appendChild(document.createTextNode(node.nodeValue)); return; }
+      if(node.nodeType !== Node.ELEMENT_NODE) return;
+      const tag = node.tagName.toUpperCase();
+      if(MD_DROP.has(tag)) return;
+      if(!MD_TAGS.has(tag)){ copy(node, to); return; }
+      const el = document.createElement(tag.toLowerCase());
+      const href = tag === 'A' ? (node.getAttribute('href') || '').trim() : '';
+      if(/^(https?:|mailto:)/i.test(href)){ el.href = href; el.target = '_blank'; el.rel = 'noopener noreferrer'; }
+      copy(node, el);
+      to.appendChild(el);
+    });
+  })(parsed.body, out);
+  return out.innerHTML;
+}
+
+// A value placed inside an onclick="..." attribute, as one JavaScript string.
+function jsArg(value){ return escapeHtml(JSON.stringify(String(value ?? ''))); }
+function safeOpen(url){ if(/^https?:\/\//i.test(url)) window.open(url, '_blank', 'noopener'); }
+
 function mdRender(text){
   try{
-    if(window.marked) return marked.parse(text, {breaks:true});
+    if(window.marked) return sanitizeHtml(marked.parse(text, {breaks:true}));
   } catch(e){}
   return escapeHtml(text);
 }
@@ -1372,7 +1385,7 @@ function renderDashboardTools(){
     <div class="cat-group" style="margin-bottom:10px;--cc:${catColor(cat)};">
       <div class="cat-head" style="margin-bottom:6px;">
         <i class="${catIcon(cat)}"></i> ${escapeHtml(cat)}
-        <span class="cat-count" style="cursor:pointer;text-decoration:underline;" onclick="toggleCategory('${escapeHtml(cat)}')">toggle all</span>
+        <span class="cat-count" style="cursor:pointer;text-decoration:underline;" onclick="toggleCategory(${jsArg(cat)})">toggle all</span>
       </div>
       <div class="module-chip-row">${groups[cat].join('')}</div>
     </div>`).join('');
@@ -1474,9 +1487,9 @@ function renderResultsList(){
   const openable = (resultsType === 'live_hosts' || resultsType === 'subdomains');
   body.innerHTML = items.map((x,i)=>{
     const url = /^https?:\/\//.test(x) ? x : 'https://' + x;
-    const openBtn = openable ? `<button class="ract" title="Open" onclick="window.open('${encodeURI(url)}','_blank')"><i class="fa-solid fa-arrow-up-right-from-square"></i></button>` : '';
+    const openBtn = openable ? `<button class="ract" title="Open" onclick="safeOpen(${jsArg(url)})"><i class="fa-solid fa-arrow-up-right-from-square"></i></button>` : '';
     return `<div class="result-row"><span class="ri">${i+1}</span><span class="rv">${escapeHtml(x)}</span>
-      <button class="ract" title="Copy" onclick="navigator.clipboard.writeText(${JSON.stringify(x).replace(/"/g,'&quot;')}).then(()=>toast('Copied.'))"><i class="fa-solid fa-copy"></i></button>${openBtn}</div>`;
+      <button class="ract" title="Copy" onclick="navigator.clipboard.writeText(${jsArg(x)}).then(()=>toast('Copied.'))"><i class="fa-solid fa-copy"></i></button>${openBtn}</div>`;
   }).join('');
 }
 function copyResults(){
@@ -1677,8 +1690,8 @@ function renderHandoff(leads, verifying){
           <div class="lead-why">${escapeHtml(l.verdict && l.evidence ? l.evidence : l.why)}</div>
         </div>
         <div class="lead-acts">
-          <button class="icon-btn" title="Open in new tab" onclick="window.open('${encodeURI(l.url)}','_blank')"><i class="fa-solid fa-arrow-up-right-from-square"></i></button>
-          <button class="icon-btn" title="Copy URL" onclick="navigator.clipboard.writeText('${escapeHtml(l.url)}').then(()=>toast('Copied.'))"><i class="fa-solid fa-copy"></i></button>
+          <button class="icon-btn" title="Open in new tab" onclick="safeOpen(${jsArg(l.url)})"><i class="fa-solid fa-arrow-up-right-from-square"></i></button>
+          <button class="icon-btn" title="Copy URL" onclick="navigator.clipboard.writeText(${jsArg(l.url)}).then(()=>toast('Copied.'))"><i class="fa-solid fa-copy"></i></button>
         </div>
       </div>`).join('');
 }
@@ -1858,7 +1871,7 @@ function renderChains(chains, riskScore){
   const el = document.getElementById('chainList');
   if(!chains || !chains.length){ el.innerHTML = '<span class="empty-note">// Run a scan to correlate findings into exploit chains.</span>'; return; }
   el.innerHTML = chains.map(c => `
-    <div class="chain-card impact-${(c.impact||'').toLowerCase()}">
+    <div class="chain-card impact-${sevClass(c.impact)}">
       <div class="chain-head">
         <span class="chain-title">${escapeHtml(c.title)}</span>
         <span class="badge ${sevClass(c.impact)}">${escapeHtml(c.impact)}</span>
@@ -1876,7 +1889,7 @@ async function fetchScanHistory(){
   const sel = document.getElementById('scanSelector');
   const current = sel.value;
   sel.innerHTML = '<option value="">-- Select Scan Session --</option>' +
-    data.scans.map(s=>`<option value="${s}">${s}</option>`).join('');
+    data.scans.map(s=>`<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
   if(data.scans.includes(current)) sel.value = current;
 }
 
@@ -1954,7 +1967,7 @@ async function loadScanFiles(){
   const res = await fetch(`/api/history/${encodeURIComponent(scanName)}`);
   const data = await res.json();
   fileSel.innerHTML = '<option value="">-- Select File --</option>' +
-    data.files.map(f=>`<option value="${f}">${f}</option>`).join('');
+    data.files.map(f=>`<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('');
   fileSel.disabled = false;
 }
 
@@ -2131,7 +2144,7 @@ async function runPayloadGenerator(){
       <div class="payload-card">
         <div class="payload-head">
           <code class="payload-code mono">${escapeHtml(p.payload)}</code>
-          <button class="icon-btn" title="Copy" onclick="copyToClipboard(this, ${JSON.stringify(p.payload)})"><i class="fa-solid fa-copy"></i></button>
+          <button class="icon-btn" title="Copy" onclick="copyToClipboard(this, ${jsArg(p.payload)})"><i class="fa-solid fa-copy"></i></button>
         </div>
         <div class="payload-meta">
           <span class="payload-context-tag">${escapeHtml(p.context)}</span>
@@ -2151,62 +2164,6 @@ function copyToClipboard(btn, text){
   }).catch(()=>{
     toast('Could not copy — select and copy manually.', false);
   });
-}
-
-// --- Quick Command Runner (Dashboard tab) ---
-let termLogCount = 0;
-let termPolling = false;
-
-async function runTerminalCommand(){
-  const input = document.getElementById('termCommand');
-  const cmd = (input.value || '').trim();
-  if(!cmd){ toast('Enter a command first.', false); return; }
-  const box = document.getElementById('termLogBox');
-  box.innerHTML = '';
-  termLogCount = 0;
-  try{
-    const res = await fetch('/api/terminal/run', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({command: cmd}),
-    });
-    const data = await res.json();
-    if(!data.ok){ toast(data.error || 'Could not start command.', false); return; }
-    document.getElementById('termRunBtn').disabled = true;
-    document.getElementById('termStopBtn').style.display = 'inline-flex';
-    if(!termPolling){ termPolling = true; pollTerminalStatus(); }
-  }catch(e){
-    toast('Could not reach the backend.', false);
-  }
-}
-
-async function stopTerminalCommand(){
-  try{
-    await fetch('/api/terminal/stop', {method: 'POST'});
-  }catch(e){}
-}
-
-async function pollTerminalStatus(){
-  try{
-    const res = await fetch(`/api/terminal/status?since=${termLogCount}`);
-    const data = await res.json();
-    if(data.logs && data.logs.length){
-      const box = document.getElementById('termLogBox');
-      const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
-      data.logs.forEach(l=> appendLogLine(box, l));
-      termLogCount = data.log_count;
-      if(atBottom) box.scrollTop = box.scrollHeight;
-    }
-    if(!data.running){
-      document.getElementById('termRunBtn').disabled = false;
-      document.getElementById('termStopBtn').style.display = 'none';
-      termPolling = false;
-      return;
-    }
-  }catch(e){
-    // Backend hiccup mid-poll — keep trying rather than silently giving up.
-  }
-  if(termPolling) setTimeout(pollTerminalStatus, 800);
 }
 
 // Modules always run one at a time, strictly in this list order, each as
@@ -2469,7 +2426,7 @@ async function loadModels(){
   if(mf && !mf.value){ mf.value = cfg.ollama_model || defaults[0] || ''; }
   else if(mf && cfg.ollama_model){ mf.value = cfg.ollama_model; }
   sel.innerHTML = '<option value="">— pick model —</option>' +
-    merged.map(m=>`<option value="${m}">${m}</option>`).join('');
+    merged.map(m=>`<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
   if(mf && mf.value && merged.includes(mf.value)) sel.value = mf.value;
 }
 
@@ -2969,7 +2926,7 @@ async function loadChangelog(){
       <span class="cl-meta">${escapeHtml(c.timestamp)}</span>
       ${c.reverted
         ? '<span class="cl-reverted-badge">Reverted</span>'
-        : `<button class="cl-revert" onclick="revertChange('${c.id}')"><i class="fa-solid fa-rotate-left"></i> Revert</button>`
+        : `<button class="cl-revert" onclick="revertChange(${jsArg(c.id)})"><i class="fa-solid fa-rotate-left"></i> Revert</button>`
       }
     </div>
   `).join('');

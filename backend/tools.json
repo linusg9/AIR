@@ -122,7 +122,7 @@
         {
             "name": "URL Collection",
             "category": "URLs & Params",
-            "command": "f={output_dir}/live.txt; [ -s \"$f\" ] || echo https://{target} > \"$f\"; { katana -list \"$f\" -d 3 -jc -kf all -silent -nc 2>/dev/null; gau --subs {target} 2>/dev/null; echo {target} | waybackurls 2>/dev/null; paramspider -d {target} 2>/dev/null >/dev/null; r=\"results/{target}.txt\"; [ -f \"$r\" ] && cat \"$r\"; } | grep -E '^https?://' | uro 2>/dev/null | anew {output_dir}/urls.txt >/dev/null; wc -l {output_dir}/urls.txt",
+            "command": "f={output_dir}/live.txt; [ -s \"$f\" ] || echo https://{target} > \"$f\"; { katana -list \"$f\" -d 3 -jc -kf all -silent -nc {katana_scope} 2>/dev/null; gau --subs {target} 2>/dev/null; echo {target} | waybackurls 2>/dev/null; paramspider -d {target} 2>/dev/null >/dev/null; r=\"results/{target}.txt\"; [ -f \"$r\" ] && cat \"$r\"; } | grep -E '^https?://' | uro 2>/dev/null | anew {output_dir}/urls.txt >/dev/null; wc -l {output_dir}/urls.txt",
             "enabled": true,
             "needs": [
                 "live.txt"
